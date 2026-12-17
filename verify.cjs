@@ -51,12 +51,35 @@ const assert=require('node:assert/strict');
  assert.doesNotMatch(html,/data-input-buffer/);assert.match(html,/24px/);assert.match(html,/<b>변경 &lt;안전&gt;<\/b>/);
  await page.locator('dialog').getByText('결과 비교',{exact:true}).click();
  await paste(fixture.replace('원본','변경 &lt;안전&gt;'));
- assert.match(await page.innerText('dialog'),/0개 항목/);
+ assert.match(await page.innerText('dialog'),/차이를 찾지 못했습니다/);
  await paste(fixture);
  assert.match(await page.innerText('dialog'),/차이 · 글자 순서/);
+ await click('#close');
+ await page.setViewportSize({width:1373,height:800});
+ await click('[aria-label="사진"]');
+ await page.getByText('내 사진 선택').click();
+ await page.setInputFiles('#photo','transfer-test.png');
+ await page.waitForSelector('#body img');
+ await click('#copy');await page.getByText('사진 1 복사',{exact:true}).click();
+ await page.locator('#heading').filter({hasText:'사진 1 복사 완료'}).waitFor();
+ assert.ok(await page.evaluate(async()=>(await navigator.clipboard.read())[0].types.includes('image/png')));
+ await click('#close');
+ await click('[aria-label="템플릿"]');
+ await click('#tabs button:first-child');await click('#list button:first-of-type');
+ assert.equal(await page.locator('.paper').evaluate(n=>[...n.childNodes].filter(x=>x.nodeType===3).length),0);
+ assert.equal(await page.locator('.paper h2').first().evaluate(n=>getComputedStyle(n).fontSize),'24px');
+ if(page.url().startsWith('https:')){
+  await page.getByText('사진 포함 예시').click();
+  await page.waitForFunction(()=>document.querySelector('.paper img')?.naturalWidth===480);
+  await page.getByText('양식 복사',{exact:true}).click();
+  await page.locator('#heading').filter({hasText:'양식을 복사했습니다'}).waitFor();
+  const data=await page.evaluate(async()=>await (await (await navigator.clipboard.read())[0].getType('text/html')).text());
+  assert.match(data,/<blockquote>.*<\/blockquote><img [^>]*transfer-test.png[^>]*><p>/s)
+ }
  assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
+
 
 
 

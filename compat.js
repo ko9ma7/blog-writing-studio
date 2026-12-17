@@ -28,6 +28,13 @@ function portable(tpl){
  const out=el('div');
  for(const block of tpl.content.querySelectorAll('.se-component')){
   if(block.matches('.se-horizontalLine')){out.append(el('hr'));continue}
+  if(block.matches('.se-image,.se-imageStrip')){
+   const photos=[...block.querySelectorAll('img.se-image-resource')];
+   if(!photos.length||photos.some(n=>!photoAddress(n.getAttribute('src'))))throw Error('원본 사진에 웹 주소가 없습니다. 네이버에서 따로 첨부하세요.');
+   for(const photo of photos)out.insertAdjacentHTML('beforeend',photoTag(photo.getAttribute('src'),photo.alt));
+   for(const caption of block.querySelectorAll('.se-caption:not(.se-is-empty)'))out.insertAdjacentHTML('beforeend',clean(caption.innerHTML));
+   continue
+  }
   const part=block.cloneNode(true);
   part.querySelectorAll('button,.se-cell-controlbar,.se-placeholder,.se-blind,.se-is-empty.se-cite').forEach(n=>n.remove());
   for(const n of part.querySelectorAll('.__se-node')){
@@ -127,9 +134,22 @@ function describe(html){
   '표 구조':list('.se-table table','table').map(t=>[...t.rows].map(row=>row.cells.length).join('/')).join(', '),
   '목록 항목':list('.se-text-list-item','li').length,
   '링크':list('.se-link[data-href]','a[href]').map(n=>n.dataset.href||n.getAttribute('href')).join(' '),
-  '사진':list('.se-image, .se-imageStrip','img').length,
+  '사진':list('img.se-image-resource','img').length,
   '코드 블록':list('.se-code','pre').length
  };
+ const stream=[],walk=document.createTreeWalker(r,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
+ let position=0;
+ while(walk.nextNode()){
+  const n=walk.currentNode;
+  if(n.nodeType===3){
+   if(native&&(!n.parentElement?.closest('.__se-node')||n.parentElement.closest('.se-placeholder,button,.se-blind')))continue;
+   position+=text(n).replace(/\s/g,'').length
+  }else if(n.matches(native?'img.se-image-resource':'img')){
+   const src=n.getAttribute('src');
+   stream.push(position+'자 뒤 · '+(photoAddress(src)?new URL(src).pathname:'로컬 사진'))
+  }
+ }
+ if(stream.length)summary['사진 위치와 경로']=stream.join('\n');
  if(native){
   summary['요소 순서']=all('.se-component').map(n=>[...n.classList].filter(c=>c!=='se-component'&&c.startsWith('se-')).join('.')).join(' → ');
   summary['문단과 서식']=all('.se-text-paragraph').map(n=>[...n.classList].filter(c=>c.includes('align-')).join()+n.style.lineHeight+':'+textRuns(n).map(t=>{
@@ -154,7 +174,7 @@ function comparePaste(expected=exportHtml()){
    line.append(heading,el('pre','원고\n'+(value||'없음')+'\n\n네이버\n'+(actual[key]||'없음')));
    results.append(line)
   }
-  results.prepend(el('h3',differences+'개 항목에 차이가 있습니다'));
+  results.prepend(el('h3',differences?differences+'개 항목에 차이가 있습니다':'검사한 항목에서 차이를 찾지 못했습니다'));
   results.append(el('p','글자 순서는 공백을 제외합니다. 화면 간격, 실제 파일, 링크 접근 권한은 별도로 확인하세요.'))
  });
  panel.append(results)

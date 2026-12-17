@@ -1,3 +1,5 @@
+@font-face{font-family:"나눔고딕";src:url("fonts/NanumGothic-Regular.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"나눔명조";src:url("fonts/NanumMyeongjo-Regular.ttf") format("truetype");font-display:swap}
 *{box-sizing:border-box}
 :root{font:14px "Malgun Gothic",sans-serif;color:#24292d;background:#f8f9fa;--line:#e3e6e8;--green:#00854b}
 body,h2{margin:0}button,input,textarea,select{font:inherit;color:inherit}
@@ -25,11 +27,15 @@ main{height:calc(100dvh - 188px);display:flex;overflow:auto;align-items:flex-sta
 article{max-width:1080px;width:100%;background:white;min-height:100%;margin:auto;padding:76px 80px 150px;border-inline:1px solid var(--line);min-width:0}
 #title{width:100%;font-size:30px;border:0;border-bottom:1px solid var(--line);padding:12px 0 41px;margin-bottom:37px}
 #title:focus{outline:none;border-color:var(--green)}
-#body,.paper{font:15px/1.8 "Malgun Gothic",sans-serif;overflow-wrap:anywhere;white-space:pre-wrap}
+#body,.paper{font:15px/1.8 "나눔고딕","Nanum Gothic","Malgun Gothic",sans-serif;color:#000;overflow-wrap:anywhere;white-space:pre-wrap}
 #body{min-height:50vh;outline:none;caret-color:#007644}
 #body:empty:before{content:'오늘 기록하고 싶은 이야기를 써 보세요.';color:#899399;pointer-events:none}
-p{margin:0}article h2,.paper h2{font-size:22px;margin:24px 0 8px}
-blockquote{border-left:4px solid #00a267;padding:8px 16px;margin:18px 0;color:#47545d}
+p{margin:0}
+:is(#body,.paper) :is(h2,h3){font-size:24px;font-weight:700;margin:0}
+:is(#body,.paper) h3{font-size:19px}
+:is(#body,.paper) blockquote{margin:20px 0;padding:0 5%;text-align:center;color:#000;font:italic 19px/1.8 "나눔명조","Nanum Myeongjo","Batang",serif}
+:is(#body,.paper) blockquote::before,:is(#body,.paper) blockquote::after{display:block;content:"“";font:bold 56px/1 Georgia,serif;color:#b5b5b5;height:32px;pointer-events:none;user-select:none}
+:is(#body,.paper) blockquote::after{content:"”";margin-top:6px}
 hr{border:0;border-top:1px solid #ccd3d6;margin:28px auto}
 table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #ccd3d6;padding:9px}th,pre{background:#f3f5f6}pre{padding:12px;white-space:pre-wrap}
 img{max-width:100%;height:auto}a{color:#00764d}

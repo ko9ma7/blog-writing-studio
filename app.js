@@ -18,7 +18,10 @@ function clean(html){
  const tmp=el('template');tmp.innerHTML=html;
  const out=el('div');
  function add(parent,node){
-  if(node.nodeType===3){parent.append(node.data);return}
+  if(node.nodeType===3){
+   if(/^\s*\n\s*$/.test(node.data)&&node.parentNode===tmp.content&&node.previousSibling?.matches?.('p,h2,h3,blockquote,table,ul,ol,hr,div,pre'))return;
+   parent.append(node.data);return
+  }
   if(node.nodeType!==1||node.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
   let tag=node.localName;
   if(/^(script|style|button|object|iframe|noscript|template)$/.test(tag)||node.matches('.se-blind,.se-placeholder'))return;
@@ -36,8 +39,8 @@ function clean(html){
   }
   if(tag==='img'){
    const src=node.getAttribute('src')||'';
-   if(!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src)){parent.append('[사진 다시 첨부]');return}
-   n.src=src;n.alt=node.alt
+   if(!photoAddress(src)&&!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src)){parent.append('[사진 다시 첨부]');return}
+   n.referrerPolicy='no-referrer';n.src=src;n.alt=node.alt
   }
   if(tag==='font'){n.style.color=node.color;n.style.fontFamily=node.face}
   for(const k of ['color','backgroundColor','fontWeight','fontStyle','fontSize','fontFamily','textDecorationLine','textAlign','lineHeight','verticalAlign']){
@@ -54,7 +57,7 @@ function current(){return {title:title.value,html:body.innerHTML}}
 function save(){
  const text=body.innerText;
  $('#count').textContent=Array.from(text.trim()).length+'자 · 공백 제외 '+Array.from(text.replace(/\s/g,'')).length+'자';
- $('#warn').textContent=[text.match(/\[[^\]\n]+\]/g)?.length+'칸 남음',body.querySelector('img')?'사진 재첨부 권장':'',body.querySelector('pre')?'코드 서식 확인':''].filter(s=>s&&!s.startsWith('undefined')).join(' · ');
+ $('#warn').textContent=[text.match(/\[[^\]\n]+\]/g)?.length+'칸 남음',body.querySelector('img[src^=data]')?'PC 사진 별도 복사':'',body.querySelector('pre')?'코드 서식 확인':''].filter(s=>s&&!s.startsWith('undefined')).join(' · ');
  try{
   const next=JSON.stringify({...state,active:current()});
   if(next!==saved){
@@ -95,8 +98,11 @@ function insert(html){
 body.ondrop=e=>e.preventDefault();
 body.onpaste=e=>{
  e.preventDefault();const data=e.clipboardData;
- if(data.files.length)return images(data.files);
  const html=data.getData('text/html');
+ if(data.files.length&&!html?.includes('https://'))return images(data.files);
+ if(html?.includes('data-input-buffer')&&html.includes('se-component')){
+  try{return insert(portable(parseSource(html)))}catch(err){notify(err.message);return}
+ }
  if(html)insert(clean(html));else command('insertText',data.getData('text/plain'))
 };
 function backup(){
@@ -147,10 +153,20 @@ function render(){
  items.forEach((t,i)=>{
   const b=btn(list,t.name,()=>{
    modal(t.name);
-   btn(panel,'커서에 삽입',()=>insert(t.html)).className='green';
+   btn(panel,'커서에 삽입',()=>insert(clean(t.html))).className='green';
    btn(panel,'새 글로 열기',()=>{if(archive()){load(t);dialog.close();if(innerWidth<=900)side.hidden=true}});
    if(mine)btn(panel,'삭제',()=>{if(confirm('이 템플릿을 삭제할까요?')){state.mine.splice(state.mine.indexOf(t),1);save();render();dialog.close()}});
-   paper(t.html)
+   const preview=paper(t.html);
+   if(!preview.querySelector('img[src^="data:"]')){
+    const actions=el('div');panel.insertBefore(actions,preview);
+    btn(actions,'양식 복사',()=>writeClipboard(exportHtml(preview),preview.innerText,'양식을 복사했습니다'));
+    if(!mine&&location.protocol==='https:')btn(actions,'사진 포함 예시',()=>{
+     if(preview.querySelector('img'))return;
+     const first=preview.querySelector('blockquote,h2,p');
+     (first||preview).insertAdjacentHTML(first?'afterend':'beforeend',photoTag(new URL('transfer-test.png',location.href).href,'사진 전송 테스트'));
+     notify('미리보기에만 예시 사진을 추가했습니다. 양식 복사로 확인하세요.')
+    })
+   }
   });
   b.prepend(el('i',String(i+1).padStart(2,'0')))
  })
@@ -167,8 +183,8 @@ $('#saveTemplate').onclick=()=>{
 };
 side.hidden=innerWidth<=900;render();
 
-function exportHtml(){
- const out=el('div');out.innerHTML=clean(body.innerHTML);
+function exportHtml(editor=body){
+ const out=el('div');out.innerHTML=clean(editor.innerHTML);
  out.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(h=>{
   const p=el('p'),span=el('span'),bold=el('b');
   p.style.textAlign=h.style.textAlign;span.style.fontSize=h.tagName==='H2'?'24px':'19px';
@@ -176,13 +192,14 @@ function exportHtml(){
  });
  out.querySelectorAll('td,th').forEach(c=>{c.style.border='1px solid #cccccc';c.style.padding='8px'});
  out.querySelectorAll('table').forEach(t=>{t.style.borderCollapse='collapse';t.style.width='100%'});
- out.querySelectorAll('img').forEach(img=>img.replaceWith(el('span','[사진 첨부 · '+img.alt+']')));
+ out.querySelectorAll('img[src^="data:"]').forEach((img,i)=>img.replaceWith(el('span','[사진 '+(i+1)+']')));
  return out.innerHTML
 }
 async function copyContent(heading=false){
  const html=heading?null:exportHtml(),plain=heading?title.value:body.innerText;
  if(!plain.trim()&&!html)return notify('복사할 내용이 없습니다');
- await writeClipboard(html,plain,heading?'제목을 복사했습니다':body.querySelector('img')?'사진 위치를 표시했습니다. 네이버에서 원본을 첨부하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.')
+ if(!heading&&body.querySelector('img[src^="data:"]'))return privatePhotos(html,plain);
+ await writeClipboard(html,plain,heading?'제목을 복사했습니다':body.querySelector('img')?'본문과 웹 사진을 복사했습니다. 네이버에서 로딩을 확인하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.')
 }
 async function writeClipboard(html,plain,message){
  let ok=false;
@@ -207,7 +224,7 @@ async function writeClipboard(html,plain,message){
 }
 body.addEventListener('copy',e=>{
  const s=getSelection();
- if(!s.rangeCount||s.isCollapsed||!body.contains(s.anchorNode)||s.toString()!==body.innerText)return;
+ if(!s.rangeCount||s.isCollapsed||!body.contains(s.anchorNode)||s.getRangeAt(0).cloneContents().textContent!==body.textContent)return;
  e.preventDefault();e.clipboardData.setData('text/html',exportHtml());e.clipboardData.setData('text/plain',body.innerText)
 });
 $('#copy').onclick=()=>copyContent();$('#copyTitle').onclick=()=>copyContent(true);
@@ -218,7 +235,11 @@ function markdown(){
  btn(panel,'원고 넣기',()=>{
   const lines=input.value.trim().replace(/\r/g,'').split('\n');if(!lines[0])return;
   const head=lines[0].startsWith('# ')?lines.shift().slice(2):'';
-  const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g,'<a href="$2">$1</a>');
+  const inline=s=>{
+   const photo=s.match(/^!\[([^\]]*)\]\((https:\/\/\S+)\)$/);
+   if(photo&&photoAddress(photo[2]))return photoTag(photo[2],photo[1]);
+   return esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g,'<a href="$2">$1</a>')
+  };
   let html='',group='',code=false;
   for(const line of lines){
    const type=/^[-*] /.test(line)?'ul':/^\d+\. /.test(line)?'ol':/^\|.*\|$/.test(line)?'table':'';
@@ -276,7 +297,7 @@ function check(){
    save();check()
   })
  }
- panel.append(el('h3','네이버에서 마무리할 항목'),el('p','사진은 원본을 다시 첨부하세요. 코드, 수식, 장소, 동영상, 파일, 스티커, 일정, MYBOX, 상품, 클립은 네이버 전용 도구로 완성하세요. 글꼴과 줄 간격은 달라질 수 있습니다.'));
+ panel.append(el('h3','네이버에서 마무리할 항목'),el('p','웹 사진은 본문과 함께, PC 사진은 개별 복사하세요. 코드, 수식, 장소, 동영상, 파일, 스티커, 일정, MYBOX, 상품, 클립은 네이버 전용 도구로 완성하세요. 글꼴과 줄 간격은 달라질 수 있습니다.'));
  btn(panel,'블로그 주소 설정',()=>{
   const id=prompt('내 네이버 블로그 ID');if(!/^[a-zA-Z0-9_-]+$/.test(id||''))return;
   localStorage.setItem('writing-blog',id);setLink();dialog.close()
@@ -289,7 +310,7 @@ try{setLink()}catch{}
 const icons=[
  ['원본 양식','M3 3h13v14H3z M8 21h13V8 M6 7h7 M6 11h5',()=>nativeEditor()],
  ['결과 비교','M2 4h8v16H2z M14 4h8v16h-8z M5 12l2 2 10-9',()=>comparePaste()],
- ['사진','M2 3h20v18H2z M2 18l7-8 5 6 3-3 5 5 M16 8h1',()=>$('#photo').click()],
+ ['사진','M2 3h20v18H2z M2 18l7-8 5 6 3-3 5 5 M16 8h1',photoMenu],
  ['인용구','M10 6Q4 8 4 14v4h6v-6H5 M21 6q-6 2-6 8v4h6v-6h-5',()=>command('formatBlock','blockquote')],
  ['구분선','M2 12h20',()=>insert('<hr><p><br></p>')],
  ['링크','M10 14l4-4 M9 9l5-5a4.3 4.3 0 0 1 6 6l-5 5 M15 15l-5 5a4.3 4.3 0 0 1-6-6l5-5',link],
@@ -326,6 +347,7 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();if(!failed)notify('이 기기에 저장했습니다')}
 });
 if(!failed)save();
+
 
 
 
