@@ -6,6 +6,8 @@ function parseSource(html){
  const root=tpl.content;
  if(!root.querySelector('[data-input-buffer^="INPUT_BUFFER_DATA;"]')||!root.querySelector('.se-component'))throw Error('네이버 글쓰기 본문에서 전체 선택 후 복사하세요.');
  for(const n of root.querySelectorAll('*')){
+  // SmartEditor sometimes copies a placeholder instead of the visible photo.
+  if(n.matches('img.se-image-resource')&&/^data:image\/svg\+xml;base64,/i.test(n.getAttribute('src')))n.removeAttribute('src');
   if(!/^(DIV|P|SPAN|B|STRONG|I|U|S|EM|DEL|STRIKE|SUB|SUP|BR|HR|A|UL|OL|LI|TABLE|THEAD|TBODY|TFOOT|TR|TH|TD|COLGROUP|COL|BUTTON|BLOCKQUOTE|CITE|IMG|FIGURE|FIGCAPTION|PRE|CODE|LABEL|SECTION|ARTICLE|H[1-6]|MARK|SMALL|FONT)$/.test(n.tagName))throw Error('지원되지 않는 요소가 있습니다 · '+n.tagName);
   for(const a of n.attributes){
    if(/^on|^srcdoc$|^formaction$|^srcset$|^action$|^xlink/i.test(a.name)||(/^(href|src|data-href)$/i.test(a.name)&&a.value&&!/^(https?:\/\/|\/\/|#)/i.test(a.value))||(/style/i.test(a.name)&&/url\s*\(|expression\s*\(/i.test(a.value)))throw Error('허용할 수 없는 속성이 있어 가져오지 않았습니다.')
@@ -89,11 +91,22 @@ function nativeEditor(){
  const blocks=[...root.querySelectorAll('.se-component')];
  panel.append(el('p',blocks.map(n=>{const key=n.classList[1]?.slice(3);return names[key]||key}).join(' → ')));
  panel.append(el('p','같은 브라우저의 네이버 편집기에 붙여넣으세요. 사진과 외부 서비스 요소의 유효성은 네이버에서 확인하세요. 변경 후에는 양식을 다시 저장하세요.'));
+ const images=[...root.querySelectorAll('img.se-image-resource')];
+ const missing=images.filter(img=>!photoAddress(img.getAttribute('src')));
  function output(){
-  const changed=runs.some((n,i)=>n.data!==working.values[i]);
+  const changed=missing.length>0||runs.some((n,i)=>n.data!==working.values?.[i]);
   return {html:changed?tpl.innerHTML:working.html,plain:changed?runs.map(n=>n.data).join('\n'):working.plain}
  }
  const actions=el('div');actions.className='native-actions';panel.append(actions);
+ for(const img of missing){
+  const label=el('label','사진 '+(images.indexOf(img)+1)+' · 네이버가 원본 주소를 보내지 않았습니다. 같은 사진의 공개 HTTPS 주소를 넣으세요.');
+  const input=el('input');input.type='url';input.placeholder='https://…';input.style.width='100%';
+  input.oninput=()=>{
+   if(photoAddress(input.value))img.setAttribute('src',input.value);
+   else img.removeAttribute('src')
+  };
+  label.append(input);panel.append(label)
+ }
  let copied=false;
  btn(actions,'호환 복사',event=>{
   const button=event.currentTarget;
