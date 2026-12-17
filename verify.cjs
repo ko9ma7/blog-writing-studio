@@ -74,11 +74,12 @@ const assert=require('node:assert/strict');
   await page.getByText('양식 복사',{exact:true}).click();
   await page.locator('#heading').filter({hasText:'양식을 복사했습니다'}).waitFor();
   const data=await page.evaluate(async()=>await (await (await navigator.clipboard.read())[0].getType('text/html')).text());
-  assert.match(data,/<blockquote>.*<\/blockquote><img [^>]*transfer-test.png[^>]*><p>/s)
+  assert.match(data,/<p>\[제품을 구입하거나 제공받은 경위\]<\/p><img [^>]*transfer-test.png[^>]*><p>\[기존 제품.*<blockquote>.*<\/blockquote>/s)
  }
  assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
+
 
 
 
