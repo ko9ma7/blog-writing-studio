@@ -37,7 +37,26 @@ const assert=require('node:assert/strict');
  await click('[aria-label="템플릿"]');assert.ok(await page.locator('aside').isVisible());
  await page.keyboard.press('Escape');assert.ok(await page.locator('aside').isHidden());
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360);
+ await click('[aria-label="원본 양식"]');
+ const fixture='<span data-input-buffer="INPUT_BUFFER_DATA;test"></span><div class="se-component se-text se-l-default se-module-text"><div class="se-module-text"><p class="se-text-paragraph"><span class="__se-node se-fs24"><b>원본</b></span></p></div></div>';
+ const paste=async html=>{
+  await page.evaluate(async value=>navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([value],{type:'text/html'})})]),html);
+  await page.locator('.pastebox').first().press('Control+v');
+ };
+ await paste(fixture);
+ await page.fill('.fields input','변경 <안전>');
+ await page.getByText('호환 복사',{exact:true}).click();
+ await page.locator('#heading').filter({hasText:'복사 완료'}).waitFor();
+ const html=await page.evaluate(async()=>await (await (await navigator.clipboard.read())[0].getType('text/html')).text());
+ assert.doesNotMatch(html,/data-input-buffer/);assert.match(html,/24px/);assert.match(html,/<b>변경 &lt;안전&gt;<\/b>/);
+ await page.locator('dialog').getByText('결과 비교',{exact:true}).click();
+ await paste(fixture.replace('원본','변경 &lt;안전&gt;'));
+ assert.match(await page.innerText('dialog'),/0개 항목/);
+ await paste(fixture);
+ assert.match(await page.innerText('dialog'),/차이 · 글자 순서/);
  assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
+
+
 

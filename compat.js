@@ -22,6 +22,32 @@ function textRuns(root){
  }
  return list
 }
+// The input-buffer marker tells SmartEditor to reuse its own previous copy.
+// Export only the document content, never the marker or toolbar controls.
+function portable(tpl){
+ const out=el('div');
+ for(const block of tpl.content.querySelectorAll('.se-component')){
+  if(block.matches('.se-horizontalLine')){out.append(el('hr'));continue}
+  const part=block.cloneNode(true);
+  part.querySelectorAll('button,.se-cell-controlbar,.se-placeholder,.se-blind,.se-is-empty.se-cite,.se-drop-indicator').forEach(n=>n.remove());
+  for(const n of part.querySelectorAll('.__se-node')){
+   const font=n.className.match(/se-ff-([a-z]+)/)?.[1];
+   const family={nanumgothic:'나눔고딕',nanummyeongjo:'나눔명조',malgungothic:'맑은 고딕'}[font];
+   if(family)n.style.fontFamily=family
+  }
+  const chunks=part.matches('.se-table')?part.querySelectorAll('table'):
+   part.matches('.se-quotation')?part.querySelectorAll('.se-quote,.se-cite'):
+   part.querySelectorAll('.se-module-text');
+  if(!chunks.length)throw Error('이 양식에 네이버 전용 요소가 있습니다. 네이버에서 해당 요소를 따로 추가하세요.');
+  for(const chunk of chunks){
+   let html=clean(chunk.tagName==='TABLE'?chunk.outerHTML:chunk.innerHTML);
+   if(chunk.matches('.se-quote'))html='<blockquote>'+html+'</blockquote>';
+   if(chunk.matches('.se-cite'))html='<p>'+esc(chunk.textContent)+'</p>';
+   out.insertAdjacentHTML('beforeend',html)
+  }
+ }
+ return out.innerHTML
+}
 function pasteBox(label,accept){
  const input=el('textarea');input.placeholder=label;input.setAttribute('aria-label',label);input.className='pastebox';
  input.onpaste=e=>{
@@ -61,8 +87,9 @@ function nativeEditor(){
   return {html:changed?tpl.innerHTML:working.html,plain:changed?runs.map(n=>n.data).join('\n'):working.plain}
  }
  const actions=el('div');actions.className='native-actions';panel.append(actions);
- btn(actions,'원본 형식 복사',()=>{
-  const {html,plain}=output();writeClipboard(html,plain,'원본 형식 복사 완료 · 네이버에 붙여넣으세요')
+ btn(actions,'호환 복사',()=>{
+  try{writeClipboard(portable(tpl),runs.map(n=>n.data).join('\n'),'호환 복사 완료 · 네이버에 붙여넣으세요')}
+  catch(e){notify(e.message)}
  }).className='green';
  btn(actions,'양식 저장',()=>{
   const name=prompt('원본 양식 이름');if(!name?.trim())return;
@@ -80,8 +107,9 @@ function nativeEditor(){
  const keyboard=el('textarea');keyboard.className='pastebox';keyboard.readOnly=true;
  keyboard.value='키보드 복사 · 여기를 클릭한 뒤 Ctrl+A, Ctrl+C';keyboard.onclick=()=>keyboard.select();
  keyboard.oncopy=e=>{
-  e.preventDefault();const {html,plain}=output();
-  e.clipboardData.setData('text/html',html);e.clipboardData.setData('text/plain',plain)
+  e.preventDefault();
+  try{e.clipboardData.setData('text/html',portable(tpl));e.clipboardData.setData('text/plain',runs.map(n=>n.data).join('\n'))}
+  catch(err){notify(err.message)}
  };
  panel.append(keyboard)
 }
@@ -97,7 +125,7 @@ function describe(html){
   '인용구':list('.se-quotation','blockquote').length,
   '구분선':list('.se-horizontalLine','hr').length,
   '표 구조':list('.se-table table','table').map(t=>[...t.rows].map(row=>row.cells.length).join('/')).join(', '),
-  '목록 항목':list('li','li').length,
+  '목록 항목':list('.se-text-list-item','li').length,
   '링크':list('.se-link[data-href]','a[href]').map(n=>n.dataset.href||n.getAttribute('href')).join(' '),
   '사진':list('.se-image, .se-imageStrip','img').length,
   '코드 블록':list('.se-code','pre').length
