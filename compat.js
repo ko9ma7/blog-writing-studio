@@ -29,7 +29,7 @@ function portable(tpl){
  for(const block of tpl.content.querySelectorAll('.se-component')){
   if(block.matches('.se-horizontalLine')){out.append(el('hr'));continue}
   const part=block.cloneNode(true);
-  part.querySelectorAll('button,.se-cell-controlbar,.se-placeholder,.se-blind,.se-is-empty.se-cite,.se-drop-indicator').forEach(n=>n.remove());
+  part.querySelectorAll('button,.se-cell-controlbar,.se-placeholder,.se-blind,.se-is-empty.se-cite').forEach(n=>n.remove());
   for(const n of part.querySelectorAll('.__se-node')){
    const font=n.className.match(/se-ff-([a-z]+)/)?.[1];
    const family={nanumgothic:'나눔고딕',nanummyeongjo:'나눔명조',malgungothic:'맑은 고딕'}[font];
@@ -159,4 +159,5 @@ function comparePaste(expected=exportHtml()){
  });
  panel.append(results)
 }
+
 

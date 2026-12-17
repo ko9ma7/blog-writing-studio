@@ -21,7 +21,7 @@ function clean(html){
   if(node.nodeType===3){parent.append(node.data);return}
   if(node.nodeType!==1||node.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
   let tag=node.localName;
-  if(/^(script|style|button|object|iframe|noscript|template)$/.test(tag)||node.matches('.se-blind,.se-placeholder,.se-drop-indicator'))return;
+  if(/^(script|style|button|object|iframe|noscript|template)$/.test(tag)||node.matches('.se-blind,.se-placeholder'))return;
   if(node.matches('.se-quotation'))tag='blockquote';
   if(node.matches('.se-horizontalLine'))tag='hr';
   if(node.matches('.se-link'))tag='a';
@@ -326,6 +326,7 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();if(!failed)notify('이 기기에 저장했습니다')}
 });
 if(!failed)save();
+
 
 
 

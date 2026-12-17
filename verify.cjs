@@ -38,7 +38,7 @@ const assert=require('node:assert/strict');
  await page.keyboard.press('Escape');assert.ok(await page.locator('aside').isHidden());
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360);
  await click('[aria-label="원본 양식"]');
- const fixture='<span data-input-buffer="INPUT_BUFFER_DATA;test"></span><div class="se-component se-text se-l-default se-module-text"><div class="se-module-text"><p class="se-text-paragraph"><span class="__se-node se-fs24"><b>원본</b></span></p></div></div>';
+ const fixture='<span data-input-buffer="INPUT_BUFFER_DATA;test"></span><div class="se-component se-text se-l-default"><div class="se-drop-indicator"><div class="se-module-text"><p class="se-text-paragraph"><span class="__se-node se-fs24"><b>원본</b></span></p></div></div></div>';
  const paste=async html=>{
   await page.evaluate(async value=>navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([value],{type:'text/html'})})]),html);
   await page.locator('.pastebox').first().press('Control+v');
@@ -57,6 +57,7 @@ const assert=require('node:assert/strict');
  assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
+
 
 
 
