@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
  const browser=await chromium.launch();
  try{
   const p=await browser.newPage({viewport:{width:1568,height:912}});
-  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(3500);
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(3500);p.setDefaultNavigationTimeout(30000);
   const click=name=>p.getByRole('button',{name,exact:true}).click();
   const ready=()=>p.waitForSelector('body[data-ready=true]');
   const body=p.locator('#body');

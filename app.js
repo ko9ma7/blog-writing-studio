@@ -203,7 +203,7 @@ async function copyContent(heading=false){
  const html=heading?null:exportHtml(),plain=heading?title.value:body.innerText;
  if(!plain.trim()&&!html)return notify('복사할 내용이 없습니다');
  if(!heading&&body.querySelector(localImage))return privatePhotos(html);
- await writeClipboard(html,plain,heading?'제목을 복사했습니다':body.querySelector('img')?'본문과 웹 사진을 복사했습니다. 네이버에서 로딩을 확인하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.')
+ await writeClipboard(html,plain,heading?'제목을 복사했습니다':body.querySelector('[data-photos]')?'본문 복사 완료 · 사진 묶음은 표로 변환됩니다':body.querySelector('img')?'본문과 웹 사진을 복사했습니다. 네이버에서 로딩을 확인하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.')
 }
 async function writeClipboard(html,plain,message){
  let ok=false;

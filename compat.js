@@ -149,23 +149,16 @@ function nativeEditor(){
   };
   label.append(input);panel.append(label)
  }
- let copied=false;
- btn(actions,'호환 복사',event=>{
-  const button=event.currentTarget;
-  copied=false;
-  keyboard.focus({preventScroll:true});keyboard.select();
-  try{
-   if(document.execCommand('copy')&&copied){
-    notify('호환 복사 완료 · 네이버에 붙여넣으세요');
-    return
-   }
-  }catch{}
-  finally{button.focus({preventScroll:true})}
-  try{writeClipboard(portable(tpl),runs.map(n=>n.data).join('\n'),'호환 복사 완료 · 네이버에 붙여넣으세요')}
+ const hasGroups=root.querySelector('.se-imageStrip');
+ if(hasGroups)panel.append(el('p','복사할 때 사진 묶음은 나란히 배치한 표로 변환됩니다. 네이버 사진 묶음 편집은 지원되지 않습니다.'));
+ btn(actions,'호환 복사',()=>{
+  try{writeClipboard(portable(tpl),runs.map(n=>n.data).join('\n'),hasGroups?'호환 복사 완료 · 사진 묶음은 표로 변환됩니다':'호환 복사 완료 · 네이버에 붙여넣으세요')}
   catch(e){notify(e.message)}
  }).className='green';
+ const nameBox=el('input');nameBox.placeholder='원본 양식 이름';nameBox.setAttribute('aria-label',nameBox.placeholder);
+ nameBox.value=working.name||title.value;nameBox.maxLength=120;actions.append(nameBox);
  btn(actions,'양식 저장',()=>{
-  const name=prompt('원본 양식 이름');if(!name?.trim())return;
+  const name=nameBox.value.trim();if(!name){nameBox.focus();return notify('원본 양식 이름을 입력하세요')}
   state.originals=[{name,...output()},...shelf];save();
   if(failed){state.originals=shelf;notify('저장 공간을 확인하세요');return}
   nativeEditor()
@@ -181,7 +174,7 @@ function nativeEditor(){
  keyboard.value='키보드 복사 · 여기를 클릭한 뒤 Ctrl+A, Ctrl+C';keyboard.onclick=()=>keyboard.select();
  keyboard.oncopy=e=>{
   e.preventDefault();
-  try{e.clipboardData.setData('text/html',portable(tpl));e.clipboardData.setData('text/plain',runs.map(n=>n.data).join('\n'));copied=true}
+  try{e.clipboardData.setData('text/html',portable(tpl));e.clipboardData.setData('text/plain',runs.map(n=>n.data).join('\n'))}
   catch(err){notify(err.message)}
  };
  panel.append(keyboard)
