@@ -17,6 +17,15 @@ const {chromium}=require('playwright');
  for(const b of await list.all()){
   await b.click();await slots.first().waitFor();
   assert.ok(await page.inputValue('#title'));
+  const exported=await page.evaluate(()=>{
+   const t=document.createElement('template');t.innerHTML=exportHtml();
+   return [...t.content.querySelectorAll('img')].map(i=>i.src)
+  });
+  assert.equal(exported.length,await slots.count());
+  for(const src of exported){
+   assert.match(src,/^https:\/\/ko9ma7\.github\.io\/blog-writing-studio\/samples\/[\d-]+(?:-wide)?\.jpg$/);
+   assert.ok(require('node:fs').existsSync('samples/'+src.split('/').pop()))
+  }
   assert.ok(await page.locator('#body').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
  }
  await list.first().click();
@@ -35,6 +44,7 @@ const {chromium}=require('playwright');
  await click('저장');await page.waitForSelector('#status:text("이 기기에 저장됨")');
  await page.reload();await ready();
  assert.equal(await slots.locator('img').count(),11);
+ assert.ok(!await page.evaluate(()=>exportHtml().includes('/samples/')));
  await slots.nth(2).press('Enter');await click('1:1');await click('완료');
  assert.equal(await slots.nth(2).locator('img').evaluate(async n=>{await n.decode();return n.naturalWidth}),160);
  await click('전체 복사');await page.waitForSelector('#heading:text("복사 완료")');

@@ -1,6 +1,6 @@
 'use strict';
 
-// Original, offline sample artwork. Never part of the article or clipboard.
+// Original, offline sample artwork. Run build-samples.cjs after changes to refresh clipboard images.
 const layoutArt = (() => {
  const cache = new Map();
  return function layoutArt(category='', index=0) {

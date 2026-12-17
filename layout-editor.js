@@ -44,8 +44,29 @@ function renderCards(button,t){
  thumb.style.backgroundSize='cover';thumb.style.backgroundPosition='center';
  text.append(category,el('span',t.name));button.replaceChildren(thumb,text)
 }
+function samplePhoto(slot){
+ const key=slot.dataset.art;
+ if(!/^\d+-[012]$/.test(key))return '';
+ const design=designs[Number(key.split('-')[0])];
+ if(!design)return '';
+ const t=el('template');t.innerHTML=design.html;
+ const original=t.content.querySelector('[data-art="'+key+'"]');
+ if(!original)return '';
+ const wide=!!slot.closest('[data-photos="1"]');
+ const match=[...t.content.querySelectorAll('[data-art="'+key+'"]')].find(n=>!!n.closest('[data-photos="1"]')===wide)||original;
+ return 'https://ko9ma7.github.io/blog-writing-studio/samples/'+key+(match.closest('[data-photos="1"]')?'-wide':'')+'.jpg'
+}
 function layoutExport(out){
  for(const slot of out.querySelectorAll('[data-slot]')){
+  if(!slot.querySelector('img')){
+   const src=samplePhoto(slot);
+   if(src){
+    const img=el('img');img.src=src;img.alt=slot.dataset.slot;
+    img.style.cssText='display:block;width:100%;height:auto';
+    img.width=slot.closest('td')?620:886;
+    slot.replaceChildren(img)
+   }
+  }
   if(!slot.querySelector('img')){slot.replaceWith(el('p','[사진 '+slot.dataset.slot+']'));continue}
   slot.replaceWith(...slot.childNodes)
  }
@@ -113,7 +134,8 @@ function setupLayouts(){
  const update=()=>{
   const empty=availableSlots().length,photos=body.querySelectorAll('img').length;
   bar.hidden=!empty&&!photos;
-  bar.querySelector('span').textContent='사진 '+photos+'장'+(empty?' · 빈 칸 '+empty+'개':'');
+  const samples=body.querySelectorAll('[data-slot][data-art]:empty').length;
+  bar.querySelector('span').textContent='사진 '+photos+'장'+(samples?' · 예시 '+samples+'장도 복사됨':'')+(empty>samples?' · 빈 칸 '+(empty-samples)+'개':'');
   bar.querySelector('button').hidden=!empty;bar.lastChild.hidden=!photos;
   decorate(body)
  };

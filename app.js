@@ -58,7 +58,7 @@ let activeId=null;function current(){return {id:activeId,title:title.value,html:
 function save(){
  const text=body.innerText;
  $('#count').textContent=Array.from(text.trim()).length+'자 · 공백 제외 '+Array.from(text.replace(/\s/g,'')).length+'자';
- const missing=availableSlots().length;$('#warn').textContent=[...(missing?['빈 사진 '+missing+'칸']:[]),text.match(/\[[^\]\n]+\]/g)?.length+'칸 남음',body.querySelector(localImage)?'PC 사진 연결 필요':'',body.querySelector('pre')?'코드 서식 확인':''].filter(s=>s&&!s.startsWith('undefined')).join(' · ');
+ const missing=availableSlots().filter(n=>!n.dataset.art).length;$('#warn').textContent=[...(missing?['빈 사진 '+missing+'칸']:[]),text.match(/\[[^\]\n]+\]/g)?.length+'칸 남음',body.querySelector(localImage)?'PC 사진 연결 필요':'',body.querySelector('pre')?'코드 서식 확인':''].filter(s=>s&&!s.startsWith('undefined')).join(' · ');
  persist()
 }
 function load(doc){
@@ -203,7 +203,7 @@ async function copyContent(heading=false){
  const html=heading?null:exportHtml(),plain=heading?title.value:body.innerText;
  if(!plain.trim()&&!html)return notify('복사할 내용이 없습니다');
  if(!heading&&body.querySelector(localImage))return privatePhotos(html);
- await writeClipboard(html,plain,heading?'제목을 복사했습니다':body.querySelector('[data-photos]')?'본문 복사 완료 · 사진 묶음은 표로 변환됩니다':body.querySelector('img')?'본문과 웹 사진을 복사했습니다. 네이버에서 로딩을 확인하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.')
+ await writeClipboard(html,plain,heading?'제목을 복사했습니다':body.querySelector('[data-slot][data-art]:empty')?'예시 이미지 포함 복사 완료 · 사진 묶음은 표로 변환됩니다':body.querySelector('[data-photos]')?'본문 복사 완료 · 사진 묶음은 표로 변환됩니다':body.querySelector('img')?'본문과 웹 사진을 복사했습니다. 네이버에서 로딩을 확인하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.')
 }
 async function writeClipboard(html,plain,message){
  let ok=false;
