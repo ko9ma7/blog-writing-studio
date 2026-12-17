@@ -7,7 +7,7 @@ function parseSource(html){
  if(!root.querySelector('[data-input-buffer^="INPUT_BUFFER_DATA;"]')||!root.querySelector('.se-component'))throw Error('네이버 글쓰기 본문에서 전체 선택 후 복사하세요.');
  for(const n of root.querySelectorAll('*')){
   // SmartEditor sometimes copies a placeholder instead of the visible photo.
-  if(n.matches('img.se-image-resource')&&/^data:image\/svg\+xml;base64,/i.test(n.getAttribute('src')))n.removeAttribute('src');
+  if(n.matches('img.se-image-resource,img.se-inline-image-resource,img.se-oglink-thumbnail-resource')&&/^data:image\/svg\+xml;base64,/i.test(n.getAttribute('src')))n.removeAttribute('src');
   if(!/^(DIV|P|SPAN|B|STRONG|I|U|S|EM|DEL|STRIKE|SUB|SUP|BR|HR|A|UL|OL|LI|TABLE|THEAD|TBODY|TFOOT|TR|TH|TD|COLGROUP|COL|BUTTON|BLOCKQUOTE|CITE|IMG|FIGURE|FIGCAPTION|PRE|CODE|LABEL|SECTION|ARTICLE|H[1-6]|MARK|SMALL|FONT)$/.test(n.tagName))throw Error('지원되지 않는 요소가 있습니다 · '+n.tagName);
   for(const a of n.attributes){
    if(/^on|^srcdoc$|^formaction$|^srcset$|^action$|^xlink/i.test(a.name)||(/^(href|src|data-href)$/i.test(a.name)&&a.value&&!/^(https?:\/\/|\/\/|#)/i.test(a.value))||(/style/i.test(a.name)&&/url\s*\(|expression\s*\(/i.test(a.value)))throw Error('허용할 수 없는 속성이 있어 가져오지 않았습니다.')
@@ -26,19 +26,50 @@ function textRuns(root){
 }
 // The input-buffer marker tells SmartEditor to reuse its own previous copy.
 // Export only the document content, never the marker or toolbar controls.
-function portable(tpl){
+function portable(tpl,editing=false){
  const out=el('div');
+ let photoNumber=0;
+ function photoNode(source,slot){
+  const url=source.getAttribute('src'),name=source.alt||'사진 '+(++photoNumber);
+  const wrapper=el('div');
+  if(!photoAddress(url)){
+   if(!editing)throw Error('원본 사진에 웹 주소가 없습니다. 네이버 글 끝까지 내려 사진을 불러온 뒤 다시 복사하세요.');
+   wrapper.dataset.slot=name;return wrapper
+  }
+  const img=el('img');img.referrerPolicy='no-referrer';img.src=url;img.alt=name;
+  if(!slot)return img;
+  wrapper.dataset.slot=name;wrapper.append(img);return wrapper
+ }
  for(const block of tpl.content.querySelectorAll('.se-component')){
+  if(block.parentElement?.closest('.se-component'))continue;
+  if(block.matches('.se-documentTitle'))continue;
+  if(block.matches('.se-oglink')){
+   const card=el('div'),thumb=block.querySelector('img.se-oglink-thumbnail-resource');
+   card.style.cssText='width:100%;margin:20px auto;border:1px solid #ddd;padding:14px';
+   if(thumb)card.append(photoNode(thumb,false));
+   const heading=block.querySelector('.se-oglink-title')?.textContent||'링크';
+   const url=block.querySelector('a[href]')?.getAttribute('href')||block.querySelector('.se-oglink-url')?.textContent.trim();
+   const name=el(web(url)?'a':'b',heading);
+   if(web(url))name.href=url;
+   card.append(el('br'),name,el('p',block.querySelector('.se-oglink-summary')?.textContent||''),el('p',url||''));
+   out.append(card);continue
+  }
   if(block.matches('.se-horizontalLine')){out.append(el('hr'));continue}
   if(block.matches('.se-image,.se-imageStrip')){
    const photos=[...block.querySelectorAll('img.se-image-resource')];
-   if(!photos.length||photos.some(n=>!photoAddress(n.getAttribute('src'))))throw Error('원본 사진에 웹 주소가 없습니다. 네이버에서 따로 첨부하세요.');
-   for(const photo of photos)out.insertAdjacentHTML('beforeend',photoTag(photo.getAttribute('src'),photo.alt));
+   if(!photos.length)throw Error('원본 사진에 웹 주소가 없습니다. 네이버에서 따로 첨부하세요.');
+   if(photos.length===1)out.append(photoNode(photos[0],false));
+   else for(let i=0;i<photos.length;i+=3){
+    const row=el('div'),group=photos.slice(i,i+3);row.dataset.photos=group.length;
+    for(const photo of group)row.append(photoNode(photo,true));
+    out.append(row)
+   }
    for(const caption of block.querySelectorAll('.se-caption:not(.se-is-empty)'))out.insertAdjacentHTML('beforeend',clean(caption.innerHTML));
    continue
   }
   const part=block.cloneNode(true);
   part.querySelectorAll('button,.se-cell-controlbar,.se-placeholder,.se-blind,.se-is-empty.se-cite').forEach(n=>n.remove());
+  for(const img of part.querySelectorAll('img.se-inline-image-resource'))img.replaceWith(photoNode(img,false));
   for(const n of part.querySelectorAll('.__se-node')){
    const font=n.className.match(/se-ff-([a-z]+)/)?.[1];
    const family={nanumgothic:'나눔고딕',nanummyeongjo:'나눔명조',malgungothic:'맑은 고딕'}[font];
@@ -55,7 +86,8 @@ function portable(tpl){
    out.insertAdjacentHTML('beforeend',html)
   }
  }
- return out.innerHTML
+ if(!editing)layoutExport(out);
+ return clean(out.innerHTML)
 }
 function pasteBox(label,accept){
  const input=el('textarea');input.placeholder=label;input.setAttribute('aria-label',label);input.className='pastebox';
@@ -68,7 +100,7 @@ function pasteBox(label,accept){
 }
 function nativeEditor(){
  modal('네이버 원본 양식');
- panel.append(el('p','네이버에서 원하는 양식을 적용하고 본문에서 Ctrl+A, Ctrl+C를 누르세요. 아래에 붙여넣으면 서식별로 문구를 바꿀 수 있습니다. 일반 원고는 그대로 남습니다.'));
+ panel.append(el('p','네이버 본문을 끝까지 스크롤해 모든 사진을 먼저 불러오세요. 본문에서 Ctrl+A, Ctrl+C 후 아래에 붙여넣으세요. 제목은 별도로 입력합니다.'));
  pasteBox('네이버에서 복사한 양식을 여기에 붙여넣기',(html,plain)=>{
   const tpl=parseSource(html);
   working={html,plain,tpl,values:textRuns(tpl.content).map(n=>n.data)};nativeEditor()
@@ -87,17 +119,27 @@ function nativeEditor(){
  });
  if(!working)return;
  const {tpl}=working,root=tpl.content,runs=textRuns(root);
- const names={text:'본문',table:'표',quotation:'인용',horizontalLine:'구분선',image:'사진',code:'코드'};
+ const names={text:'본문',table:'표',quotation:'인용',horizontalLine:'구분선',image:'사진',imageStrip:'사진 묶음',oglink:'링크 카드',code:'코드'};
  const blocks=[...root.querySelectorAll('.se-component')];
- panel.append(el('p',blocks.map(n=>{const key=n.classList[1]?.slice(3);return names[key]||key}).join(' → ')));
+ panel.append(el('p',blocks.map(n=>names[Object.keys(names).find(k=>n.classList.contains('se-'+k))]||'전용 요소').join(' → ')));
  panel.append(el('p','같은 브라우저의 네이버 편집기에 붙여넣으세요. 사진과 외부 서비스 요소의 유효성은 네이버에서 확인하세요. 변경 후에는 양식을 다시 저장하세요.'));
- const images=[...root.querySelectorAll('img.se-image-resource')];
+ const images=[...root.querySelectorAll('img.se-image-resource,img.se-inline-image-resource,img.se-oglink-thumbnail-resource')];
  const missing=images.filter(img=>!photoAddress(img.getAttribute('src')));
  function output(){
   const changed=missing.length>0||runs.some((n,i)=>n.data!==working.values?.[i]);
   return {html:changed?tpl.innerHTML:working.html,plain:changed?runs.map(n=>n.data).join('\n'):working.plain}
  }
  const actions=el('div');actions.className='native-actions';panel.append(actions);
+ panel.append(el('p','사진 '+images.length+'장 · 주소 누락 '+missing.length+'장 · 사진 묶음 '+root.querySelectorAll('.se-imageStrip').length+'개'));
+ btn(actions,'편집기로 열기',()=>{
+  try{
+   const html=portable(tpl,true);
+   if(!html||!archive())return;
+   load({title:root.querySelector('.se-documentTitle')?.textContent.trim()||'',html});
+   side.hidden=true;dialog.close();
+   if(root.querySelector('.se-oglink'))notify('링크 카드는 표시용으로 변환했습니다. 연결 주소를 확인하세요.')
+  }catch(err){notify(err.message)}
+ });
  for(const img of missing){
   const label=el('label','사진 '+(images.indexOf(img)+1)+' · 네이버가 원본 주소를 보내지 않았습니다. 같은 사진의 공개 HTTPS 주소를 넣으세요.');
   const input=el('input');input.type='url';input.placeholder='https://…';input.style.width='100%';
@@ -158,7 +200,7 @@ function describe(html){
   '표 구조':list('.se-table table','table').map(t=>[...t.rows].map(row=>row.cells.length).join('/')).join(', '),
   '목록 항목':list('.se-text-list-item','li').length,
   '링크':list('.se-link[data-href]','a[href]').map(n=>n.dataset.href||n.getAttribute('href')).join(' '),
-  '사진':list('img.se-image-resource','img').length,
+  '사진':list('img.se-image-resource,img.se-inline-image-resource,img.se-oglink-thumbnail-resource','img').length,
   '코드 블록':list('.se-code','pre').length
  };
  const stream=[],walk=document.createTreeWalker(r,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
@@ -168,7 +210,7 @@ function describe(html){
   if(n.nodeType===3){
    if(native&&(!n.parentElement?.closest('.__se-node')||n.parentElement.closest('.se-placeholder,button,.se-blind')))continue;
    position+=text(n).replace(/\s/g,'').length
-  }else if(n.matches(native?'img.se-image-resource':'img')){
+  }else if(n.matches(native?'img.se-image-resource,img.se-inline-image-resource,img.se-oglink-thumbnail-resource':'img')){
    const src=n.getAttribute('src');
    stream.push(position+'자 뒤 · '+(photoAddress(src)?new URL(src).pathname:'로컬 사진'))
   }
@@ -203,5 +245,3 @@ function comparePaste(expected=exportHtml()){
  });
  panel.append(results)
 }
-
-

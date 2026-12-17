@@ -6,7 +6,7 @@ function alignImage(img,value){
  img.style.marginLeft=value==='left'?'0':'auto';
  img.style.marginRight=value==='right'?'0':'auto'
 }
-function imageOptions(img){
+function imageOptions(img,replaceNow=false){
  modal('사진 편집');
  const box=el('div');box.className='photo-layout';panel.append(box);
  const stage=el('section'),controls=el('section'),frame=el('div'),canvas=el('canvas'),selection=el('div'),hint=el('p'),stats=el('small');
@@ -166,6 +166,7 @@ function imageOptions(img){
    catch{notify('사진 파일을 읽을 수 없습니다')}
   };reader.readAsDataURL(f)
  };
+ if(replaceNow)file.click();
  btn(bottom,'이미지 다운로드',()=>{
   if(!readable)return;
   const a=el('a');a.download='photo.png';a.href=rendered().toDataURL();a.click()

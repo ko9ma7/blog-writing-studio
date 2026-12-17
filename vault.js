@@ -1,7 +1,7 @@
 'use strict';
 // Keep the previous localStorage record intact for migration and recovery.
 const workspace=new URLSearchParams(location.search).get('studio');
-const vaultKey=document.querySelector('#embedded-draft')?.dataset.key||(['demo','assistant'].includes(workspace)?workspace:'workspace');
+const vaultKey=document.querySelector('#embedded-draft')?.dataset.key||(['demo','assistant','original'].includes(workspace)?workspace:'workspace');
 let db,version=0,ready=false,pending=0,scheduled=0,blocked=false;
 const openVault=()=>new Promise((resolve,reject)=>{
  const request=indexedDB.open('writing-studio',1);
@@ -24,8 +24,9 @@ async function startVault(){
   });
   const embedded=document.querySelector('#embedded-draft');
   const data=record?.data||(embedded?{active:JSON.parse(embedded.textContent)}:
-   vaultKey==='demo'?{active:designs[0]}:vaultKey==='assistant'?{}:JSON.parse(localStorage.getItem('writing-v1')||'{}'));
-  if(['demo','assistant'].includes(vaultKey))$('header b').lastChild.textContent=vaultKey==='demo'?' 양식 연습':' AI 원고함';
+   vaultKey==='demo'?{active:designs[0]}:vaultKey!=='workspace'?{}:JSON.parse(localStorage.getItem('writing-v1')||'{}'));
+  const names={demo:' 양식 연습',assistant:' AI 원고함',original:' 원본 편집'};
+  if(names[vaultKey])$('header b').lastChild.textContent=names[vaultKey];
   version=record?.version||0;
   state={drafts:data.drafts||[],mine:data.mine||[],originals:data.originals||[]};
   load(data.active);

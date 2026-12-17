@@ -29,11 +29,11 @@ function clean(html){
   if(node.matches('.se-horizontalLine'))tag='hr';
   if(node.matches('.se-link'))tag='a';
   if(tag==='div'&&node.className)tag='section';
-  if(!/^(p|div|h[1-6]|br|hr|b|strong|i|em|u|s|strike|sub|sup|span|font|blockquote|ul|ol|li|table|tbody|thead|tr|th|td|a|img|pre|code|mark)$/.test(tag)){
+  if(!/^(p|div|h[1-6]|br|hr|b|strong|i|em|u|s|strike|sub|sup|span|font|cite|blockquote|ul|ol|li|table|tbody|thead|tr|th|td|a|img|pre|code|mark)$/.test(tag)){
    node.childNodes.forEach(c=>add(parent,c));return
   }
   const n=el(tag==='font'?'span':tag);
-  layoutAttrs(n,node);if(tag==='a'){
+  restoreComponent(n,node);layoutAttrs(n,node);if(tag==='a'){
    const url=node.getAttribute('href')||node.dataset.href;
    if(web(url))n.href=url;
   }
@@ -72,7 +72,14 @@ document.addEventListener('selectionchange',()=>{
 });
 function focusBody(){
  const old=range;body.focus();const s=getSelection();s.removeAllRanges();
- if(old&&body.contains(old.commonAncestorContainer))s.addRange(old);
+ if(old&&body.contains(old.commonAncestorContainer)){
+  const at=old.startContainer;
+  const frozen=(at.nodeType===1?at:at.parentElement)?.closest('[contenteditable=false]');
+  if(frozen&&old.collapsed){
+   const block=frozen.closest('blockquote,[data-photos]')||frozen;
+   const after=document.createRange();after.setStartAfter(block);after.collapse(true);s.addRange(after)
+  }else s.addRange(old)
+ }
  else{s.selectAllChildren(body);s.collapseToEnd()}
 }
 function command(name,value=null){
@@ -97,7 +104,7 @@ body.onpaste=e=>{
  const html=data.getData('text/html');
  if(data.files.length&&!html?.includes('https://'))return images(data.files);
  if(html?.includes('data-input-buffer')&&html.includes('se-component')){
-  try{return insert(portable(parseSource(html)))}catch(err){notify(err.message);return}
+  try{return insert(portable(parseSource(html),true))}catch(err){notify(err.message);return}
  }
  if(html)insert(clean(html));else command('insertText',data.getData('text/plain'))
 };
@@ -190,7 +197,7 @@ function exportHtml(editor=body){
   delete img.dataset.upload;
   if(img.parentElement.matches('p,div')&&img.parentElement!==out&&img.parentElement.childNodes.length===1)img.parentElement.replaceWith(img)
  }
- layoutExport(out);return out.innerHTML
+ componentHTML(out);layoutExport(out);return out.innerHTML
 }
 async function copyContent(heading=false){
  const html=heading?null:exportHtml(),plain=heading?title.value:body.innerText;
@@ -257,12 +264,6 @@ function link(){
  if(range&&!range.collapsed)command('createLink',url);
  else{const a=el('a',prompt('링크 문구',url)||url);a.href=url;insert(a.outerHTML)}
 }
-function table(){
- const rows=Number(prompt('행 수 (1~30)','3'));if(!rows)return;
- const cols=Number(prompt('열 수 (1~10)','2'));
- if(!Number.isInteger(rows)||!Number.isInteger(cols)||rows<1||rows>30||cols<1||cols>10)return notify('행과 열의 범위를 확인하세요');
- insert('<table>'+('<tr>'+'<td><br></td>'.repeat(cols)+'</tr>').repeat(rows)+'</table><p><br></p>')
-}
 function check(){
  modal('붙여넣기 점검');
  panel.append(el('p','제목과 본문을 각각 복사하세요. 일반 붙여넣기(Ctrl+V)를 사용해야 서식이 전달됩니다.'));
@@ -288,15 +289,17 @@ function setLink(){
 try{setLink()}catch{}
 const icons=[
  ['사진','M2 3h20v18H2z M2 18l7-8 5 6 3-3 5 5 M16 8h1',photoMenu],
+ ['MYBOX','M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10',()=>mediaLink('MYBOX')],
  ['동영상','M2 5h13v14H2z M15 10l7-4v12l-7-4z',()=>mediaLink('동영상')],
  ['스티커','M21 12A9 9 0 1 1 3 12a9 9 0 0 1 18 0 M8 10h1 M15 10h1 M8 14q4 5 8 0',stickers],
- ['인용구','M10 6Q4 8 4 14v4h6v-6H5 M21 6q-6 2-6 8v4h6v-6h-5',()=>command('formatBlock','blockquote')],
- ['구분선','M2 12h20',()=>insert('<hr><p><br></p>')],
+ ['인용구','M10 6Q4 8 4 14v4h6v-6H5 M21 6q-6 2-6 8v4h6v-6h-5',()=>insertQuote()],
+ ['구분선','M2 12h20',()=>insertLine()],
  ['링크','M10 14l4-4 M9 9l5-5a4.3 4.3 0 0 1 6 6l-5 5 M15 15l-5 5a4.3 4.3 0 0 1-6-6l5-5',link],
  ['파일','M4 2h10l6 6v14H4z M14 2v6h6 M9 14h6 M12 11v6',()=>mediaLink('파일')],
  ['일정','M3 5h18v16H3z M7 2v6 M17 2v6 M3 10h18 M7 14h3 M14 14h3 M7 17h3',scheduleBlock],
  ['소스코드','M8 3Q5 3 5 7v2l-3 3 3 3v2q0 4 3 4 M16 3q3 0 3 4v2l3 3-3 3v2q0 4-3 4',()=>command('formatBlock','pre')],
  ['표','M2 3h20v18H2z M2 9h20M2 15h20M9 3v18M15 3v18',table],
+ ['수식','M2 12h4l3 7 4-15h9 M15 10l6 6 M21 10l-6 6',formula],
  ['장소','M12 22C10 19 4 14 4 9a8 8 0 0 1 16 0c0 5-6 10-8 13 M15 9a3 3 0 1 1-6 0a3 3 0 1 1 6 0',()=>mediaLink('장소')],
  ['특수문자','M3 20h6v-3a8 8 0 1 1 6 0v3h6',()=>{modal('특수문자');for(const c of '★☆♥♡✓✔☑●○■□◆◇※→←↑↓▶▷①②③④⑤⑥⑦⑧⑨⑩℃±×÷∞✨📌💡')btn(panel,c,()=>insert(c))}],
  ['AI 원고','M12 3q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9M19 2v5M16.5 4.5h5',markdown],
@@ -332,5 +335,5 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();storePost()}
 });
 setupFormatTools();setupLayouts();
-body.addEventListener('click',e=>{if(e.target.tagName==='IMG')imageOptions(e.target)});
+setupComponents();
 installVault();

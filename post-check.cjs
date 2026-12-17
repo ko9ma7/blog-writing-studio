@@ -23,7 +23,7 @@ const {pathToFileURL}=require('node:url');
  assert.ok(title);await image.waitFor();
  await page.evaluate(()=>document.fonts.ready);
  assert.equal(await image.evaluate(n=>n.naturalWidth),480);
- await image.click();await click('1:1');await click('오른쪽 회전');
+ await image.click();await click('사진 편집');await click('1:1');await click('오른쪽 회전');
  await page.getByLabel('밝기',{exact:true}).fill('115');
  await page.getByLabel('필터',{exact:true}).selectOption({label:'흑백'});
  await page.getByLabel('사진 위 문구').fill('검증');await page.locator('canvas').click();
@@ -38,7 +38,7 @@ const {pathToFileURL}=require('node:url');
  await click('전체 복사');await click('Base64 포함 전체 복사');
  await page.waitForFunction(()=>window.lastCopy?.includes('data:image/png;base64,'));
  assert.ok(await page.evaluate(()=>window.lastCopy.includes('<table')&&window.lastCopy.includes('<blockquote>')));
- await page.locator('#close').click();await page.setViewportSize({width:360,height:750});await image.click();
+ await page.locator('#close').click();await page.setViewportSize({width:360,height:750});await image.click();await click('사진 편집');
  assert.equal(await page.locator('dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);
  assert.deepEqual(errors,[]);console.log('Pack → edit → save → reload → shelf → Base64 copy PASS');
  }catch(e){console.error(e);process.exitCode=1}finally{await browser.close()}

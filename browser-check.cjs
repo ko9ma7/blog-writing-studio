@@ -38,7 +38,7 @@ const report=(name,pass,detail)=>{console.log(pass?'PASS':'FAIL',name,pass?'':JS
  r=await paste();report('title',r.text==='브라우저 점검',r.text);
  await locator('#body').press('Control+End');await button('사진');await button('내 사진 선택');
  await page.setInputFiles('#photo','transfer-test.png');await page.waitForSelector('#body img');
- await locator('#body img').click();await button('1:1');await button('완료');await click('#savePost');await ready();
+ await locator('#body img').click();await button('사진 편집');await button('1:1');await button('완료');await click('#savePost');await ready();
  await page.reload();await ready();
  r=await send();report('edited image plus text',r.imgs[0]?.[1]===160&&r.imgs[0]?.[2]===160&&r.text.includes('끝 문장'),r);
  await button('사진 1 복사');await page.locator('#heading').filter({hasText:/사진 1 복사 완료|실패/}).waitFor();const photoStatus=await page.innerText('#heading');

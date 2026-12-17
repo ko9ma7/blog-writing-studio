@@ -1,0 +1,64 @@
+/* Component tools stay outside the editable document and its saved HTML. */
+.tools[hidden],#floating:empty{display:none}
+#componentLayer{position:fixed;inset:138px 0 34px;pointer-events:none;overflow:hidden;z-index:1}
+#componentFrame{position:fixed;outline:2px solid #18cf60;outline-offset:1px;pointer-events:none}
+#floating{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 12px);display:flex;align-items:center;background:white;box-shadow:0 1px 4px #0002;border:1px solid #d6d8d9;pointer-events:auto;max-width:92vw}
+#floating:after{content:'';position:absolute;left:50%;bottom:-5px;background:white;border:solid #d6d8d9;border-width:0 1px 1px 0;width:8px;height:8px;transform:rotate(45deg)}
+#componentFrame.below #floating{top:var(--float-y);bottom:auto}
+#componentFrame.below #floating:after{display:none}
+#floating button{padding:4px 7px;min-width:29px;height:31px;color:#555;border-radius:0}
+#floating button:last-child{border-left:1px solid var(--line)}
+#floating button.on,#componentBar button.on{background:white;color:#00ae41}
+#componentBar{font-size:13px;gap:6px}
+#componentBar button{font-size:13px;min-width:32px;padding-inline:7px}
+#componentBar>span:first-child{border-right:1px solid #ddd;padding-right:20px;white-space:nowrap}
+#componentBar input[type=number]{width:62px;height:25px;border:1px solid #ddd}
+#body hr{cursor:pointer;position:relative}
+#body hr:hover{outline:2px solid #04bc692e;outline-offset:4px}
+hr[data-variant=double]{border-top:4px double #969696}
+hr[data-variant=short]{width:12%}
+hr[data-variant=dotted]{border-top:3px dotted #999}
+hr[data-variant=dashed]{border-top:1px dashed #999}
+hr[data-variant=bold]{border-top:4px solid #555}
+:is(#body,.paper) blockquote{padding:6px 5% 9px;min-height:112px}
+:is(#body,.paper) blockquote cite,#body blockquote:has(:focus):not(:has(cite))::after{font:13px/1.6 "나눔고딕",sans-serif;color:#888}
+:is(#body,.paper) blockquote cite{display:block;margin:15px 0}
+:is(#body,.paper) blockquote[data-variant]:not([data-variant=marks]){font-style:normal;min-height:auto;padding:18px 24px}
+:is(#body,.paper) blockquote[data-variant]:not([data-variant=marks])::before,:is(#body,.paper) blockquote[data-variant]:not([data-variant=marks])::after{display:none}
+:is(#body,.paper) blockquote[data-variant=line]{border-left:4px solid #999;text-align:left}
+:is(#body,.paper) blockquote[data-variant=bubble]{background:#f4f5f6;position:relative;border-radius:6px}
+:is(#body,.paper) blockquote[data-variant=bubble]:not([data-variant=marks])::after{display:block;content:"";position:absolute;bottom:-13px;left:50%;border-top:14px solid #f4f5f6;border-right:14px solid transparent;height:0}
+:is(#body,.paper) blockquote[data-variant=under]{border-bottom:1px solid #777}
+:is(#body,.paper) blockquote[data-variant=box]{border:1px solid #aaa}
+:is(#body,.paper) blockquote[data-variant=corner]{background:linear-gradient(#888,#888) top left/18px 2px,linear-gradient(#888,#888) top left/2px 18px,linear-gradient(#888,#888) bottom right/18px 2px,linear-gradient(#888,#888) bottom right/2px 18px;background-repeat:no-repeat}
+[data-caption=photo]{display:block;margin:8px auto 24px}
+#body img:hover{outline:1px solid #58dd84}
+#body [data-slot] img{cursor:pointer}
+#tabs button{font-size:12px;padding-inline:3px;border:0;border-bottom:2px solid transparent}
+#tabs button.on{border-bottom-color:#171717;color:#171717}
+#list button{border-radius:0}
+#list button i{font-style:normal}
+#list button small{color:#f15323}
+#list button:nth-of-type(3n) small{color:#a07a47}
+#list button:nth-of-type(4n) small{color:#008a5d}
+aside .row{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:0}
+aside h2{font-size:15px;font-weight:500}
+nav svg{stroke-width:1.2;color:#666;width:21px;height:21px}
+nav button:last-child svg{color:#05b645}
+#tools select{background:#fff;border-right:1px solid #eee;border-radius:0;font-size:12px}
+#block{width:68px}#font{width:86px}#size{width:55px}
+#tools button{color:#555}
+#tools button.on{color:#00b94f}
+#tools{box-shadow:0 1px 3px #0001;position:relative}
+#title::placeholder{color:#999}
+#body:empty:before{content:'글감과 함께 나의 일상을 기록해보세요!'}
+article{position:relative}
+#quickInsert{position:absolute;left:-43px;top:208px;width:35px;height:35px;padding:0;background:white;border:1px solid #ddd;border-radius:0;font-size:21px;color:#777}
+#quickInsert:hover{border-color:#09ad59;color:#09ad59}
+@media(max-width:1170px){#quickInsert{left:8px}}
+@media(max-width:900px){#quickInsert{display:none}}
+@media(max-width:700px){
+ #componentFrame #floating{display:none}
+ #componentBar{gap:0}
+ #componentBar button{font-size:12px}
+}
