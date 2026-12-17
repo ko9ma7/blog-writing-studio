@@ -1,5 +1,5 @@
 'use strict';
-const localImage='img[src^="data:"]:not([data-upload])';
+const localImage='img[src^="data:"]:not([data-upload]):not([data-web-src])';
 function isNaverPhoto(url){return photoAddress(url)&&/(^|\.)pstatic\.net$/i.test(new URL(url).hostname)}
 function photoAddress(src){
  try{

@@ -121,3 +121,5 @@ article:has([data-slot]) #title{text-align:center;font-family:"나눔명조",ser
 #panel button{max-width:100%;overflow-wrap:anywhere;white-space:normal}
 #panel p{overflow-wrap:anywhere}
 @media(max-width:600px){footer span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}footer a{white-space:nowrap}#count{flex-shrink:2}}
+@media(max-width:490px){header b{font-size:0}header b i{display:inline-block;font-size:13px}header button{font-size:11px;padding:6px 4px}}
+@media(max-width:365px){header b i{display:none}header button{padding:6px 3px}}

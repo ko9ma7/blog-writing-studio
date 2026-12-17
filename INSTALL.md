@@ -1,6 +1,6 @@
 # 글 작업실 스킬 설치
 
-[최신 스킬 ZIP](https://github.com/ko9ma7/blog-writing-studio/releases/latest/download/blog-writing-studio.zip) · [배포 내역과 SHA-256](https://github.com/ko9ma7/blog-writing-studio/releases/latest) · [AI 원고함](https://ko9ma7.github.io/blog-writing-studio/?studio=assistant&v=18)
+[최신 스킬 ZIP](https://github.com/ko9ma7/blog-writing-studio/releases/latest/download/blog-writing-studio.zip) · [배포 내역과 SHA-256](https://github.com/ko9ma7/blog-writing-studio/releases/latest) · [AI 원고함](https://ko9ma7.github.io/blog-writing-studio/?studio=assistant&v=19)
 
 릴리스에 첨부된 blog-writing-studio.zip을 받으세요. 저장소의 Code → Download ZIP은 개발용입니다. 설치용 ZIP에는 스킬 지침, 작성·검수 도구, 편집기 코드와 글꼴이 함께 있습니다. 로컬 파일 생성에는 Node.js 18 이상이 필요합니다. npm 설치나 API 키는 필요 없습니다. 브라우저가 없어도 로컬 HTML 편집기와 .writing.json을 만들 수 있습니다.
 

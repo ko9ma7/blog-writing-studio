@@ -35,7 +35,7 @@ async function startVault(){
   if(embedded&&!record)storePost();
   if(location.hash.startsWith('#post/')){
    const post=state.drafts.find(d=>d.id===location.hash.slice(6));
-   if(post){if(archive())load(post)}else notify('이 브라우저에서 해당 원고를 찾지 못했습니다.')
+   if(post){if(post.id!==activeId&&archive())load(post)}else notify('이 브라우저에서 해당 원고를 찾지 못했습니다.')
   }
  }catch{
   blocked=true;showFailure('저장소를 열 수 없습니다. 현재 글을 파일로 내보내세요.')
@@ -43,7 +43,13 @@ async function startVault(){
 }
 function persist(){
  if(!ready||blocked)return;
- const value={...state,active:current()};
+ const active=current();
+ // Keep the shelf copy of a saved draft current between explicit file downloads.
+ const draft=active.id&&state.drafts.find(d=>d.id===active.id);
+ if(draft&&(draft.title!==active.title||draft.html!==active.html)){
+  Object.assign(draft,active,{updated:Date.now()})
+ }
+ const value={...state,active};
  const signature=JSON.stringify(value);
  if(signature===saved&&!failed){
   if(!pending&&!scheduled)$('#status').textContent='이 기기에 저장됨';
@@ -77,13 +83,71 @@ function flush(){
 }
 window.addEventListener('beforeunload',e=>{
  flush();
- if(failed||pending){e.preventDefault();e.returnValue=true}
+ if(failed||pending||exporting){e.preventDefault();e.returnValue=true}
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
-function exportPost(post){
- const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'writing-studio/1',title:post.title,html:post.html})],{type:'application/json'}));
- a.download=(post.title||'원고').replace(/[\\/:*?"<>|]/g,'_').slice(0,72)+'.writing.json';
- a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+// Keep web URLs for rich paste, but use a local still image when reopening the file.
+async function snapshotPhoto(url){
+ const img=new Image();
+ img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
+ let timer;
+ try{
+  img.src=url;
+  await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(reject,9000)})]);
+  const canvas=el('canvas');
+  canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+  canvas.getContext('2d').drawImage(img,0,0);
+  const data=canvas.toDataURL('image/png');
+  if(!data.startsWith('data:image/png;base64,'))throw Error('이미지 변환 실패');
+  return data
+ }finally{clearTimeout(timer);img.removeAttribute('src')}
+}
+let exporting=false;
+async function exportPost(post){
+ if(exporting)return notify('앞서 요청한 원고 파일을 준비 중입니다.');
+ exporting=true;$('#savePost').disabled=true;
+ try{
+  const tmp=el('template');tmp.innerHTML=clean(post.html);
+  const images=[...tmp.content.querySelectorAll('img')];
+  const urls=new Map();
+  for(const img of images){
+   const url=img.getAttribute('src');
+   if(!photoAddress(url))continue;
+   if(!urls.has(url))urls.set(url,[]);
+   urls.get(url).push(img)
+  }
+  let missed=0;
+  const queue=[...urls];
+  if(queue.length){
+   notify('웹 사진을 파일에 담고 있습니다. 잠시만 기다려 주세요.');
+   async function worker(){
+    while(queue.length){
+     const [url,group]=queue.shift();
+     try{
+      const data=await snapshotPhoto(url);
+      for(const img of group){img.dataset.webSrc=url;img.src=data}
+     }catch{missed+=group.length}
+    }
+   }
+   await Promise.all(Array.from({length:Math.min(3,queue.length)},worker))
+  }
+  const name=(post.title.trim()||'원고').replace(/[\\/:*?"<>|]/g,'_').slice(0,72);
+  downloadItem({format:'writing-studio/1',title:post.title,html:tmp.innerHTML},name+'.writing');
+  const samples=tmp.content.querySelectorAll('[data-art][data-slot]:empty').length;
+  const report='원고 다운로드 요청 · 사진 '+(images.length-missed)+'장 포함'+(samples?' · 예시 '+samples+'장은 양식으로 복원':'')+(missed?' · 외부 접근 제한 등으로 '+missed+'장은 주소만 저장':'');
+  notify(report);
+  if(missed){
+   modal('일부 사진은 주소만 저장됐습니다');
+   panel.append(el('p',report),el('p','주소가 만료되면 해당 사진이 보이지 않을 수 있습니다. 아래 사진을 PC 파일로 교체한 뒤 다시 저장하세요.'));
+   images.forEach((img,i)=>{if(photoAddress(img.getAttribute('src')))panel.append(el('p',(i+1)+'번째 사진 · '+(img.alt||'설명 없음')))})
+  }
+ }catch{notify('파일 생성 실패 · 원고 크기와 저장 공간을 확인한 뒤 다시 시도하세요.')}
+ finally{exporting=false;$('#savePost').disabled=false}
+}
+function saveAndDownload(){
+ if(!title.value.trim()&&!body.textContent.trim()&&!body.querySelector('img,hr,table,[data-slot]'))return notify('제목이나 본문을 입력하세요');
+ if(ready&&!blocked)storePost();
+ return exportPost(current())
 }
 function storePost(){
  if(!ready||blocked)return notify('저장 상태를 확인하고 파일로 내보내세요');
@@ -100,9 +164,10 @@ function openPost(doc){
  load(doc);dialog.close();side.hidden=true
 }
 function drawShelf(){
+ flush();
  modal('내 글');
  btn(panel,'새 글',()=>{if(archive()){load();dialog.close();title.focus()}});
- btn(panel,'현재 글 저장',()=>{storePost();drawShelf()});
+ btn(panel,'현재 글 저장',()=>{dialog.close();saveAndDownload()});
  btn(panel,'원고 파일 받기',()=>exportPost(current()));
  btn(panel,'원고 열기',()=>$('#importPost').click());
  btn(panel,'전체 백업',backup);btn(panel,'백업 가져오기',()=>$('#restore').click());
@@ -142,7 +207,8 @@ async function copyPost(doc){
  await writeClipboard(exportHtml(box),plain,'저장한 본문을 복사했습니다')
 }
 function installVault(){
- $('#savePost').onclick=storePost;
+ $('#savePost').onclick=saveAndDownload;
+ $('#loadPost').onclick=()=>$('#importPost').click();
  $('#files').onclick=drawShelf;
  $('#importPost').onchange=async e=>{
   try{
@@ -150,7 +216,8 @@ function installVault(){
    if(data.format!=='writing-studio/1'||typeof data.html!=='string'||typeof data.title!=='string')throw Error();
    const post={title:data.title,html:clean(data.html)};
    if(!archive())return;
-   load(post);storePost();dialog.close();side.hidden=true
+   load(post);storePost();dialog.close();side.hidden=true;
+   notify('원고를 불러왔습니다 · 사진 '+body.querySelectorAll('img').length+'장')
   }catch{notify('글 작업실 원고 파일을 선택하세요')}finally{e.target.value=''}
  };
  startVault()

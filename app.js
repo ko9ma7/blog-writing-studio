@@ -43,6 +43,7 @@ function clean(html){
    if(!photoAddress(src)&&!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src)){parent.append('[사진 다시 첨부]');return}
    n.referrerPolicy='no-referrer';n.src=src;n.alt=node.alt;if(['left','center','right'].includes(node.dataset.align))alignImage(n,node.dataset.align);if(node.hasAttribute('width')&&node.width>0&&node.width<=886)n.width=node.width
    if(isNaverPhoto(node.dataset.upload))n.dataset.upload=node.dataset.upload;
+   if(src.startsWith('data:')&&photoAddress(node.dataset.webSrc))n.dataset.webSrc=node.dataset.webSrc;
   }
   if(tag==='font'){n.style.color=node.color;n.style.fontFamily=node.face}
   for(const k of ['color','backgroundColor','fontWeight','fontStyle','fontSize','fontFamily','textDecorationLine','textAlign','lineHeight','verticalAlign','padding','margin','border','width','height','letterSpacing']){
@@ -63,6 +64,9 @@ function save(){
  persist()
 }
 function load(doc){
+ if(ready&&location.hash.startsWith('#post/')&&location.hash.slice(6)!==doc?.id){
+  history.replaceState(null,'',location.pathname+location.search)
+ }
  range=null;activeId=doc?.id||null;title.value=doc?.title||'';body.innerHTML=clean(doc?.html||'');$('main').scrollTop=0;save()
 }
 body.oninput=title.oninput=scheduleSave;
@@ -209,6 +213,8 @@ function exportHtml(editor=body){
  out.querySelectorAll('td,th').forEach(c=>{if(!c.style.border)c.style.border='1px solid #cccccc';if(!c.style.padding)c.style.padding='8px'});
  out.querySelectorAll('table').forEach(t=>{t.style.borderCollapse='collapse';if(!t.style.width)t.style.width='100%'});
  for(const img of out.querySelectorAll('img')){
+  if(photoAddress(img.dataset.webSrc))img.src=img.dataset.webSrc;
+  delete img.dataset.webSrc;
   if(isNaverPhoto(img.dataset.upload))img.src=img.dataset.upload;
   delete img.dataset.upload;
   if(img.parentElement.matches('p,div')&&img.parentElement!==out&&img.parentElement.childNodes.length===1)img.parentElement.replaceWith(img)
@@ -350,7 +356,7 @@ for(const [name,label,hint] of [['bold','𝐁','굵게'],['italic','𝐼','기�
 }
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!dialog.open)side.hidden=true;
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();storePost()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(!e.repeat)saveAndDownload()}
 });
 setupFormatTools();setupLayouts();
 setupComponents();setupPersonal();

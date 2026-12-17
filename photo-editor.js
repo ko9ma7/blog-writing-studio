@@ -184,7 +184,7 @@ function imageOptions(img,replaceNow=false){
    if(src==='data:,')return notify('처리할 수 없는 크기입니다')
   }
   if(modified||replacement)priorImages.set(img,img.cloneNode(true));
-  if(modified||replacement)delete img.dataset.upload;
+  if(modified||replacement){delete img.dataset.upload;delete img.dataset.webSrc}
   img.src=src;img.alt=alt.value;alignImage(img,align);
   if(width.value)img.width=Number(width.value);else img.removeAttribute('width');
   let wrap=img.closest('a');
