@@ -92,13 +92,14 @@ const report=(name,pass,detail)=>{console.log(pass?'PASS':'FAIL',name,pass?'':JS
     await item.click();
     const expected=await locator('.paper').evaluate(n=>{
      const tmp=n.cloneNode(true);
-     for(const slot of tmp.querySelectorAll('[data-slot]'))slot.textContent='[사진 '+slot.dataset.slot+']';
-     return {text:tmp.textContent,quote:n.querySelectorAll('blockquote').length,table:n.querySelectorAll('table,[data-photos="2"],[data-photos="3"]').length,lines:n.querySelectorAll('hr').length}
+     for(const slot of tmp.querySelectorAll('[data-slot]:empty:not([data-art])'))slot.textContent='[사진 '+slot.dataset.slot+']';
+     for(const list of tmp.querySelectorAll('ul,ol'))[...list.children].forEach((li,i)=>li.prepend(list.tagName==='OL'?(i+1)+'. ':'• '));
+     return {text:tmp.textContent,photos:n.querySelectorAll('img,[data-art]:empty').length,quote:n.querySelectorAll('blockquote').length,table:n.querySelectorAll('table,[data-photos="2"],[data-photos="3"]').length,lines:n.querySelectorAll('hr').length}
     });
     await button('양식 복사');await locator('#heading').filter({hasText:'양식을 복사했습니다'}).waitFor();
     const got=await paste();
     const compact=t=>t.replace(/\s/g,'');
-    if(compact(got.text)!==compact(expected.text)||['quote','table','lines'].some(k=>expected[k]!==got[k]))report(await item.getAttribute('aria-label'),false,{expected,got});
+    if(compact(got.text)!==compact(expected.text)||expected.photos!==got.imgs.length||got.imgs.some(i=>!i[1])||['quote','table','lines'].some(k=>expected[k]!==got[k]))report(await item.getAttribute('aria-label'),false,{expected,got});
     await click('#close');count++
    }
   }

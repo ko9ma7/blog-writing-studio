@@ -28,6 +28,7 @@ function clean(html){
   if(node.matches('.se-quotation'))tag='blockquote';
   if(node.matches('.se-horizontalLine'))tag='hr';
   if(node.matches('.se-link'))tag='a';
+  if(tag==='del')tag='strike';
   if(tag==='div'&&node.className)tag='section';
   if(!/^(p|div|h[1-6]|br|hr|b|strong|i|em|u|s|strike|sub|sup|span|font|cite|blockquote|ul|ol|li|table|tbody|thead|tr|th|td|a|img|pre|code|mark)$/.test(tag)){
    node.childNodes.forEach(c=>add(parent,c));return
@@ -183,8 +184,29 @@ $('#saveTemplate').onclick=()=>{
 };
 side.hidden=true;render();
 
+// SmartEditor drops HTML list markers and <s> on external paste.
+function transferFormatting(out){
+ for(const list of [...out.querySelectorAll('ol,ul')].reverse()){
+  let index=0;
+  for(const item of list.children){
+   if(item.tagName!=='LI')continue;
+   const marker=list.tagName==='OL'? (++index)+'. ':'• ';
+   (item.firstElementChild?.matches('p,div')?item.firstElementChild:item).prepend(marker);
+   const block=el(item.querySelector('p,div,table')?'div':'p');
+   if(item.style.cssText)block.style.cssText=item.style.cssText;
+   block.append(...item.childNodes);item.replaceWith(block)
+  }
+  list.replaceWith(...list.childNodes)
+ }
+ for(const n of out.querySelectorAll('s,span')){
+  if(n.tagName!=='S'&&!n.style.textDecorationLine.includes('line-through'))continue;
+  const strike=el('strike');if(n.style.cssText)strike.style.cssText=n.style.cssText;
+  strike.append(...n.childNodes);n.replaceWith(strike)
+ }
+}
 function exportHtml(editor=body){
  const out=el('div');out.innerHTML=clean(editor.innerHTML);
+ transferFormatting(out);
  out.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(h=>{
   const p=el('p'),span=el('span'),bold=el('b');
   p.style.cssText=h.style.cssText;span.style.fontSize=h.style.fontSize||(h.tagName==='H2'?'24px':'19px');span.style.fontFamily=h.style.fontFamily;span.style.color=h.style.color;

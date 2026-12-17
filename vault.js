@@ -102,6 +102,9 @@ function drawShelf(){
  btn(panel,'원고 파일 받기',()=>exportPost(current()));
  btn(panel,'원고 열기',()=>$('#importPost').click());
  btn(panel,'전체 백업',backup);btn(panel,'백업 가져오기',()=>$('#restore').click());
+ const guide=el('a','AI 작성 스킬 설치 안내');
+ guide.href='https://github.com/ko9ma7/blog-writing-studio/blob/main/INSTALL.md';
+ guide.target='_blank';guide.rel='noopener noreferrer';panel.append(guide);
  const search=el('input');search.placeholder='제목으로 찾기';search.setAttribute('aria-label',search.placeholder);
  const rows=el('section');panel.append(search,rows);
  function refresh(){

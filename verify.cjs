@@ -40,6 +40,13 @@ const assert=require('node:assert/strict');
   return [await (await item.getType('text/html')).text(),await (await item.getType('text/plain')).text()]
  });
  assert.match(clip[0],/<table/);assert.match(clip[0],/24px/);assert.match(clip[1],/인용문/);
+ assert.ok(clip[0].includes('• '));assert.equal(await page.locator('#body ul').count(),1);
+ const listCopy=await page.evaluate(()=>{
+  const box=document.createElement('div');
+  box.innerHTML='<ol><li><s>A</s></li><li><span style="text-decoration:line-through">B</span></li></ol>';
+  return exportHtml(box)
+ });
+ assert.match(listCopy,/1\. <strike>A/);assert.match(listCopy,/2\. <strike[^>]*>B/);
  await click('#copyTitle');await page.waitForFunction(async()=>await navigator.clipboard.readText()==='예시 제목',null,{timeout:2500});
  await click('#files');await page.getByText('새 글',{exact:true}).click();assert.equal(await page.inputValue('#title'),'');
  await click('#files');await page.getByText('예시 제목',{exact:true}).click();assert.equal(await page.inputValue('#title'),'예시 제목');

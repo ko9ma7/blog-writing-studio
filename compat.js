@@ -86,7 +86,7 @@ function portable(tpl,editing=false){
    out.insertAdjacentHTML('beforeend',html)
   }
  }
- if(!editing)layoutExport(out);
+ if(!editing){transferFormatting(out);layoutExport(out)}
  return clean(out.innerHTML)
 }
 function pasteBox(label,accept){

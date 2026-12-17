@@ -23,7 +23,11 @@ function fill(data,photos){
  const html=replace(t.html.replace(/<div data-slot="([^"]+)"><\/div>/g,(_,name)=>{
   const pos=i++,file=photos[pos];
   let image='';
-  if(file){
+  if(file&&/^https:\/\//i.test(file)){
+   const url=new URL(file);
+   if(url.username||url.password)throw Error('로그인 정보가 포함된 사진 주소는 사용할 수 없습니다');
+   image='<img referrerpolicy="no-referrer" alt="'+name+'" src="'+escape(url.href)+'">'
+  }else if(file){
    const type={'.png':'png','.jpg':'jpeg','.jpeg':'jpeg','.gif':'gif','.webp':'webp'}[path.extname(file).toLowerCase()];
    if(!type)throw Error('지원하지 않는 사진 형식입니다');
    image='<img alt="'+name+'" src="data:image/'+type+';base64,'+fs.readFileSync(file).toString('base64')+'">'

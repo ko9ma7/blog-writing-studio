@@ -1,5 +1,7 @@
 # 글 작업실
 
+[AI 스킬 ZIP 받기](https://github.com/ko9ma7/blog-writing-studio/releases/latest/download/blog-writing-studio.zip) · [Codex · Antigravity · Claude 설치와 사용 예시](INSTALL.md)
+
 [웹 편집기 열기](https://ko9ma7.github.io/blog-writing-studio/) · [LLM 작성 지침](blog-writing-studio/SKILL.md)
 
 네이버 블로그용 한국어 원고를 작성하고 서식을 옮기는 독립 편집기입니다. 네이버 공식 제품이 아닙니다. 계정이나 API 키를 입력할 필요가 없습니다.
