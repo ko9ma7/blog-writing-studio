@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>글 작업실 · 블로그 에디터</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><b><i>W</i> 글 작업실</b><small id="status" role="status">이 기기에 저장</small>
+<button id="files">내 글</button><button id="preview">미리보기</button><button id="copyTitle">제목 복사</button><button class="green" id="copy">본문 복사</button></header>
+<nav id="insert" aria-label="삽입"></nav>
+<div class="tools" id="tools" aria-label="서식" role="toolbar">
+<select id="block" aria-label="문단 스타일"><option value="p">본문</option><option value="h2">소제목</option><option value="h3">작은 제목</option><option value="blockquote">인용구</option></select>
+<select id="font" aria-label="글꼴"><option value="Malgun Gothic">기본서체</option><option>나눔고딕</option><option>나눔명조</option><option>바탕</option><option>Arial</option><option>Georgia</option></select>
+<select id="size" aria-label="글자 크기"></select></div>
+<main><article><input id="title" placeholder="제목" aria-label="제목" autocomplete="off">
+<div id="body" role="textbox" aria-label="본문" aria-multiline="true" contenteditable="true" spellcheck="true"></div></article>
+<aside hidden><div class="row"><h2>템플릿</h2><button id="closeSide" aria-label="템플릿 닫기">✕</button></div>
+<div id="tabs"><button>전체</button><button>부분</button><button>내 템플릿</button></div><input id="search" placeholder="템플릿 검색" aria-label="템플릿 검색">
+<button id="saveTemplate">＋ 현재 글 또는 선택 영역 저장</button><section id="list"></section></aside></main>
+<footer><span id="count"></span><span id="warn"></span><a id="naver" href="https://blog.naver.com/GoBlogWrite.naver" target="_blank" rel="noopener noreferrer">네이버 글쓰기 ↗</a></footer>
+<dialog><div class="row"><h2 id="heading"></h2><button id="close" aria-label="닫기">✕</button></div><section id="panel"></section></dialog>
+<input hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="photo" multiple>
+<input hidden type="file" accept=".json" id="restore">
+<div id="toast" role="status" hidden></div>
+<script src="templates.js"></script><script src="app.js"></script></body></html>
