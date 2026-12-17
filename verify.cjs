@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
  await page.goto(process.argv[2]||require('node:url').pathToFileURL(require('node:path').resolve('index.html')).href);
  const click=s=>page.locator(s).click();
  assert.equal(await page.locator('#list button').count(),34);
- await click('#tabs button:nth-child(2)');assert.equal(await page.locator('#list button').count(),39);
+ await click('[aria-label="템플릿"]');await click('#tabs button:nth-child(2)');assert.equal(await page.locator('#list button').count(),39);
  await click('#list button:first-of-type');await click('dialog .green');
  assert.ok((await page.innerText('#body')).includes('['));
  await page.locator('#body').fill('');await click('[aria-label="AI 원고"]');
@@ -21,7 +21,7 @@ const assert=require('node:assert/strict');
  assert.equal(await page.inputValue('#title'),'예시 제목');
  await page.locator('#body').focus();await page.keyboard.press('Control+a');await page.keyboard.press('Control+b');
  page.on('dialog',d=>d.accept('저장 테스트'));
- await click('#saveTemplate');assert.equal(await page.locator('#list button').count(),1);
+ await click('[aria-label="템플릿"]');await click('#saveTemplate');assert.equal(await page.locator('#list button').count(),1);
  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
  await click('#copy');await page.locator('#toast').waitFor();
  const clip=await page.evaluate(async()=>{
@@ -63,6 +63,20 @@ const assert=require('node:assert/strict');
  await click('#copy');await page.getByText('사진 1 복사',{exact:true}).click();
  await page.locator('#heading').filter({hasText:'사진 1 복사 완료'}).waitFor();
  assert.ok(await page.evaluate(async()=>(await navigator.clipboard.read())[0].types.includes('image/png')));
+ const parts=await page.evaluate(()=>{
+  const photo=document.querySelector('#body img').outerHTML;
+  return splitForPaste('<p>앞</p>'+photo+'<p>가운데</p>'+photo+'<p>뒤</p>').map(p=>p.img?'사진':p.plain)
+ });
+ assert.deepEqual(parts,['앞','사진','가운데','사진','뒤']);
+ await page.getByText('이미 네이버에 올린 사진으로 전체 복사').click();
+ await page.route('https://blogfiles.pstatic.net/test-photo.png',r=>r.fulfill({path:'transfer-test.png',contentType:'image/png'}));
+ await paste('<img src="https://blogfiles.pstatic.net/test-photo.png">');
+ await page.waitForFunction(()=>document.querySelector('.step img:last-child')?.naturalWidth===480,null,{timeout:3000});
+ await page.getByText('사진 포함 전체 복사',{exact:true}).click();
+ await page.locator('#heading').filter({hasText:'포함 복사 완료'}).waitFor();
+ const linked=await page.evaluate(async()=>await (await (await navigator.clipboard.read())[0].getType('text/html')).text());
+ assert.match(linked,/blogfiles\.pstatic\.net\/test-photo.png/);
+ assert.doesNotMatch(linked,/data:image|\[사진 1\]/);
  await click('#close');
  await click('[aria-label="템플릿"]');
  await click('#tabs button:first-child');await click('#list button:first-of-type');
@@ -79,6 +93,8 @@ const assert=require('node:assert/strict');
  assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
+
+
 
 
 

@@ -31,31 +31,103 @@ function photoMenu(){
  btn(panel,'내 사진 선택',()=>{dialog.close();$('#photo').click()});
  url.focus()
 }
-function privatePhotos(html,plain){
- const files=[...body.querySelectorAll('img[src^="data:"]')];
- modal('PC 사진 '+files.length+'장 · 따로 복사 필요');
- panel.append(el('p','네이버는 글과 함께 붙인 PC 사진을 제외합니다. 본문을 먼저 붙인 뒤 [사진 1] 등의 표시를 선택하고 해당 사진을 붙여넣으세요. GIF는 한 프레임만 복사됩니다.'));
- btn(panel,'사진 위치가 표시된 본문 복사',()=>writeClipboard(html,plain,'본문 복사 완료 · 네이버에 붙여넣으세요')).className='green';
- files.forEach((img,i)=>{
-  const row=el('div'),thumb=img.cloneNode();thumb.style.cssText='max-width:88px;max-height:64px;vertical-align:middle';row.append(thumb);
-  btn(row,'사진 '+(i+1)+' 복사',async()=>{
-   try{
-    const png=(async()=>{
-     await img.decode();
-     const canvas=el('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
-     canvas.getContext('2d').drawImage(img,0,0);
-     return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error()),'image/png'))
-    })();
-    await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-    notify('사진 '+(i+1)+' 복사 완료 · 네이버에서 표시를 선택하고 Ctrl+V')
-   }catch{notify('사진 복사 실패 · 네이버 사진 도구로 원본을 넣으세요')}
-  });
-  btn(row,'웹 주소로 전환',async()=>{
-   const address=prompt('공개된 동일 사진의 HTTPS 주소');if(!photoAddress(address))return;
-   const test=el('img');test.referrerPolicy='no-referrer';test.src=address;
-   try{await test.decode();img.referrerPolicy='no-referrer';img.src=test.src;save();dialog.close();notify('웹 사진으로 변경했습니다. 본문을 다시 복사하세요.')}
-   catch{notify('사진 주소를 확인하세요')}
-  });
-  panel.append(row)
- })
+
+function splitForPaste(html){
+ const root=el('template');root.innerHTML=html;
+ const parts=[],range=document.createRange();
+ range.setStart(root.content,0);
+ function textPart(){
+  const box=el('div');box.append(range.cloneContents());
+  if(!box.textContent.trim()&&!box.querySelector('hr,table,img'))return;
+  const plain=box.cloneNode(true);
+  for(const n of plain.querySelectorAll('br,p,li,tr,blockquote,div'))n.after('\n');
+  parts.push({html:box.innerHTML,plain:plain.textContent.trim()})
+ }
+ for(const img of root.content.querySelectorAll('img[src^="data:"]')){
+  range.setEndBefore(img);textPart();
+  parts.push({img});range.setStartAfter(img)
+ }
+ range.setEnd(root.content,root.content.childNodes.length);textPart();
+ return parts
 }
+async function copyPng(img){
+ const png=(async()=>{
+  await img.decode();
+  const canvas=el('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+  canvas.getContext('2d').drawImage(img,0,0);
+  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error()),'image/png'))
+ })();
+ await navigator.clipboard.write([new ClipboardItem({'image/png':png})])
+}
+function privatePhotos(html){
+ const files=[...body.querySelectorAll('img[src^="data:"]')],parts=splitForPaste(html);
+ modal('PC 사진 '+files.length+'장과 본문 옮기기');
+ btn(panel,'이미 네이버에 올린 사진으로 전체 복사',()=>reuseNaverPhotos(files));
+ panel.append(el('p','위에서부터 한 줄씩 복사하고 네이버 본문에 Ctrl+V를 누르세요. 사진이 보인 뒤 다음 줄로 넘어가세요. 사진 파일은 PNG로 복사되고 GIF는 한 장으로 바뀝니다.'));
+ let next=0,photoIndex=0;
+ const steps=[],progress=el('p');panel.append(progress);
+ const action=btn(panel,'첫 부분 복사',()=>steps[next]?.click());action.className='green';
+ function update(){
+  for(let j=0;j<steps.length;j++)steps[j].classList.toggle('on',j===next);
+  progress.textContent=next===parts.length?'마지막 부분까지 복사했습니다. 네이버에서 붙여넣기를 마치고 결과를 확인하세요.':'다음 순서 '+(next+1)+' / '+parts.length;
+  action.textContent=next===parts.length?'처음부터 다시':(next+1)+'번째 복사';
+  action.onclick=()=>{if(next===steps.length){next=0;update()}else steps[next].click()}
+ }
+ parts.forEach((part,i)=>{
+  const row=el('div');row.className='step';
+  const img=part.img?files[photoIndex++]:null;
+  const label=img?'사진 '+photoIndex+' 복사':'본문 '+(i+1)+' 복사';
+  const button=btn(row,label,async()=>{
+   try{
+    if(img){await copyPng(img);notify(label+' 완료 · 네이버에서 Ctrl+V')}
+    else if(!await writeClipboard(part.html,part.plain,label+' 완료 · 네이버에서 Ctrl+V'))return;
+    next=i+1;update()
+   }catch{notify('사진 복사 실패 · 원본 파일을 네이버 사진 도구로 첨부하세요')}
+  });
+  steps.push(button);
+  if(img){
+   const thumb=img.cloneNode();thumb.style.cssText='width:78px;height:58px;object-fit:contain';row.append(thumb);
+   btn(row,'웹 주소로 전환',async()=>{
+    const url=prompt('이미 공개된 같은 사진의 HTTPS 주소');if(!photoAddress(url))return;
+    const test=el('img');test.referrerPolicy='no-referrer';test.src=url;
+    try{await test.decode();img.referrerPolicy='no-referrer';img.src=test.src;save();dialog.close();notify('웹 사진으로 전환했습니다. 본문을 다시 복사하세요.')}
+    catch{notify('사진 주소를 확인하세요')}
+   });
+  }else row.append(el('span',part.plain.slice(0,60)||'표 또는 구분선'));
+  panel.append(row)
+ });
+ update();
+ panel.append(el('p','한 번에 복사하려면 이미 공개된 HTTPS 사진을 사용하세요. 표 안에 배치한 PC 사진은 여러 부분으로 나뉠 수 있습니다.'));
+ if(parts.length===1&&parts[0].img)steps[0].click()
+}
+function reuseNaverPhotos(files){
+ modal('네이버 사진과 본문 한 번에 복사');
+ panel.append(el('p','네이버에 올린 사진이 있는 본문을 Ctrl+A, Ctrl+C로 복사하고 여기에 붙여넣으세요. 사진은 업로드가 끝난 뒤 복사하세요. 현재 글의 PC 원본은 바뀌지 않습니다.'));
+ const output=el('section');
+ pasteBox('네이버 사진이 있는 본문 붙여넣기',html=>{
+  output.replaceChildren();
+  const tmp=el('template');tmp.innerHTML=html;
+  const sources=[...tmp.content.querySelectorAll('img')].map(n=>n.getAttribute('src')).filter(s=>photoAddress(s)&&/(^|\.)pstatic\.net$/i.test(new URL(s).hostname));
+  if(!sources.length)throw Error('네이버에 업로드된 사진이 보이지 않습니다. 업로드가 끝난 본문을 복사하세요.');
+  const maps=[];
+  output.append(el('p','왼쪽의 PC 사진과 오른쪽의 네이버 사진이 같은지 확인하세요. 임시 주소가 만료되면 다시 연결해야 합니다.'));
+  files.forEach((file,i)=>{
+   const row=el('div'),choice=el('select'),local=file.cloneNode(),remote=el('img');
+   choice.setAttribute('aria-label','PC 사진 '+(i+1)+' 연결');row.className='step';
+   remote.referrerPolicy='no-referrer';local.style.cssText=remote.style.cssText='width:31%;height:95px;object-fit:contain';
+   sources.forEach((s,j)=>choice.add(new Option('네이버 사진 '+(j+1),s,false,i===j)));
+   choice.onchange=()=>remote.src=choice.value;
+   choice.onchange();row.append(local,choice,remote);output.append(row);maps.push(remote)
+  });
+  btn(output,'사진 포함 전체 복사',async()=>{
+   if(maps.some(n=>!n.complete||!n.naturalWidth))return notify('네이버 사진 로딩을 확인하세요');
+   const tmp=el('template');tmp.innerHTML=exportHtml();
+   const targets=[...tmp.content.querySelectorAll('img[src^="data:"]')];
+   if(targets.length!==maps.length)return notify('본문이 바뀌었습니다. 다시 복사하세요');
+   targets.forEach((img,i)=>{img.src=maps[i].src;img.alt=''});
+   await writeClipboard(tmp.innerHTML,body.innerText,'사진 '+targets.length+'장 포함 복사 완료 · 네이버 본문에 Ctrl+V')
+  }).className='green'
+ });
+ panel.append(output)
+}
+

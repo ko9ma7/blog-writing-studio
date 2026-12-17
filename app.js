@@ -40,7 +40,7 @@ function clean(html){
   if(tag==='img'){
    const src=node.getAttribute('src')||'';
    if(!photoAddress(src)&&!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src)){parent.append('[사진 다시 첨부]');return}
-   n.referrerPolicy='no-referrer';n.src=src;n.alt=node.alt
+   n.referrerPolicy='no-referrer';n.src=src;n.alt=node.alt;if(node.hasAttribute('width')&&node.width>0&&node.width<=886)n.width=node.width
   }
   if(tag==='font'){n.style.color=node.color;n.style.fontFamily=node.face}
   for(const k of ['color','backgroundColor','fontWeight','fontStyle','fontSize','fontFamily','textDecorationLine','textAlign','lineHeight','verticalAlign']){
@@ -91,11 +91,18 @@ function command(name,value=null){
 }
 function insert(html){
  if(dialog.open)dialog.close();
- if(innerWidth<=900)side.hidden=true;
+ side.hidden=true;
  if(!body.textContent.trim()&&!body.querySelector('img,table,hr')&&/<(p|h2|h3|blockquote|table|ul|ol|pre|hr)\b/i.test(html)){body.replaceChildren();range=null}
  command('insertHTML',html)
 }
-body.ondrop=e=>e.preventDefault();
+body.ondragover=e=>e.preventDefault();
+body.ondrop=e=>{
+ e.preventDefault();
+ if(!e.dataTransfer.files.length)return;
+ const target=document.caretRangeFromPoint?.(e.clientX,e.clientY);
+ if(target&&body.contains(target.startContainer))range=target;
+ images(e.dataTransfer.files)
+};
 body.onpaste=e=>{
  e.preventDefault();const data=e.clipboardData;
  const html=data.getData('text/html');
@@ -168,7 +175,7 @@ function render(){
     })
    }
   });
-  b.prepend(el('i',String(i+1).padStart(2,'0')))
+  b.prepend(templateThumb(t.html))
  })
 }
 for(const b of $('#tabs').children)b.onclick=()=>{tab=b.textContent;$('#search').value='';render()};
@@ -181,7 +188,7 @@ $('#saveTemplate').onclick=()=>{
  const name=prompt(selected?'선택 영역 이름':'글 템플릿 이름',title.value);if(!name?.trim())return;
  state.mine.unshift({name,html:clean(html),title:selected?'':title.value});save();$('#tabs').lastElementChild.click()
 };
-side.hidden=innerWidth<=900;render();
+side.hidden=true;render();
 
 function exportHtml(editor=body){
  const out=el('div');out.innerHTML=clean(editor.innerHTML);
@@ -192,13 +199,15 @@ function exportHtml(editor=body){
  });
  out.querySelectorAll('td,th').forEach(c=>{c.style.border='1px solid #cccccc';c.style.padding='8px'});
  out.querySelectorAll('table').forEach(t=>{t.style.borderCollapse='collapse';t.style.width='100%'});
- out.querySelectorAll('img[src^="data:"]').forEach((img,i)=>img.replaceWith(el('span','[사진 '+(i+1)+']')));
+ for(const img of out.querySelectorAll('img')){
+  if(img.parentElement.matches('p,div')&&img.parentElement!==out&&img.parentElement.childNodes.length===1)img.parentElement.replaceWith(img)
+ }
  return out.innerHTML
 }
 async function copyContent(heading=false){
  const html=heading?null:exportHtml(),plain=heading?title.value:body.innerText;
  if(!plain.trim()&&!html)return notify('복사할 내용이 없습니다');
- if(!heading&&body.querySelector('img[src^="data:"]'))return privatePhotos(html,plain);
+ if(!heading&&body.querySelector('img[src^="data:"]'))return privatePhotos(html);
  await writeClipboard(html,plain,heading?'제목을 복사했습니다':body.querySelector('img')?'본문과 웹 사진을 복사했습니다. 네이버에서 로딩을 확인하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.')
 }
 async function writeClipboard(html,plain,message){
@@ -220,12 +229,15 @@ async function writeClipboard(html,plain,message){
   try{ok=document.execCommand('copy')&&ok}finally{document.removeEventListener('copy',copy)}
  }
  if(ok)notify(message);
- else notify('복사 실패 · 내용 영역을 클릭하고 Ctrl+A, Ctrl+C를 사용하세요')
+ else notify('복사 실패 · 브라우저의 클립보드 권한을 확인하세요')
+ return ok
 }
 body.addEventListener('copy',e=>{
  const s=getSelection();
  if(!s.rangeCount||s.isCollapsed||!body.contains(s.anchorNode)||s.getRangeAt(0).cloneContents().textContent!==body.textContent)return;
- e.preventDefault();e.clipboardData.setData('text/html',exportHtml());e.clipboardData.setData('text/plain',body.innerText)
+ e.preventDefault();
+ if(body.querySelector('img[src^="data:"]')){setTimeout(()=>privatePhotos(exportHtml()),0);return}
+ e.clipboardData.setData('text/html',exportHtml());e.clipboardData.setData('text/plain',body.innerText)
 });
 $('#copy').onclick=()=>copyContent();$('#copyTitle').onclick=()=>copyContent(true);
 function markdown(){
@@ -308,17 +320,23 @@ function setLink(){
 }
 try{setLink()}catch{}
 const icons=[
- ['원본 양식','M3 3h13v14H3z M8 21h13V8 M6 7h7 M6 11h5',()=>nativeEditor()],
- ['결과 비교','M2 4h8v16H2z M14 4h8v16h-8z M5 12l2 2 10-9',()=>comparePaste()],
  ['사진','M2 3h20v18H2z M2 18l7-8 5 6 3-3 5 5 M16 8h1',photoMenu],
+ ['동영상','M2 5h13v14H2z M15 10l7-4v12l-7-4z',()=>mediaLink('동영상')],
+ ['스티커','M21 12A9 9 0 1 1 3 12a9 9 0 0 1 18 0 M8 10h1 M15 10h1 M8 14q4 5 8 0',stickers],
  ['인용구','M10 6Q4 8 4 14v4h6v-6H5 M21 6q-6 2-6 8v4h6v-6h-5',()=>command('formatBlock','blockquote')],
  ['구분선','M2 12h20',()=>insert('<hr><p><br></p>')],
  ['링크','M10 14l4-4 M9 9l5-5a4.3 4.3 0 0 1 6 6l-5 5 M15 15l-5 5a4.3 4.3 0 0 1-6-6l5-5',link],
+ ['파일','M4 2h10l6 6v14H4z M14 2v6h6 M9 14h6 M12 11v6',()=>mediaLink('파일')],
+ ['일정','M3 5h18v16H3z M7 2v6 M17 2v6 M3 10h18 M7 14h3 M14 14h3 M7 17h3',scheduleBlock],
  ['소스코드','M8 3Q5 3 5 7v2l-3 3 3 3v2q0 4 3 4 M16 3q3 0 3 4v2l3 3-3 3v2q0 4-3 4',()=>command('formatBlock','pre')],
  ['표','M2 3h20v18H2z M2 9h20M2 15h20M9 3v18M15 3v18',table],
+ ['장소','M12 22C10 19 4 14 4 9a8 8 0 0 1 16 0c0 5-6 10-8 13 M15 9a3 3 0 1 1-6 0a3 3 0 1 1 6 0',()=>mediaLink('장소')],
  ['특수문자','M3 20h6v-3a8 8 0 1 1 6 0v3h6',()=>{modal('특수문자');for(const c of '★☆♥♡✓✔☑●○■□◆◇※→←↑↓▶▷①②③④⑤⑥⑦⑧⑨⑩℃±×÷∞✨📌💡')btn(panel,c,()=>insert(c))}],
  ['AI 원고','M12 3q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9M19 2v5M16.5 4.5h5',markdown],
  ['점검','M4 3h16v18H4z M8 12l3 3 6-7',check],
+ ['원본 양식','M3 3h13v14H3z M8 21h13V8 M6 7h7 M6 11h5',()=>nativeEditor()],
+ ['결과 비교','M2 4h8v16H2z M14 4h8v16h-8z M5 12l2 2 10-9',()=>comparePaste()],
+ ['라이브러리','M2 6h20v15H2z M5 3h14 M8 10h8',library],
  ['템플릿','M2 3h20v18H2z M2 9h20M14 9v12',()=>{side.hidden=!side.hidden;if(!side.hidden)$('#search').focus()}]
 ];
 for(const [label,d,fn] of icons){
@@ -346,7 +364,12 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!dialog.open)side.hidden=true;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();if(!failed)notify('이 기기에 저장했습니다')}
 });
+setupFormatTools();
+body.addEventListener('click',e=>{if(e.target.tagName==='IMG')imageOptions(e.target)});
 if(!failed)save();
+
+
+
 
 
 
