@@ -33,7 +33,7 @@ const assert=require('node:assert/strict');
  assert.equal(await page.inputValue('#title'),'예시 제목');
  await page.locator('#body').focus();await page.keyboard.press('Control+a');await page.keyboard.press('Control+b');
  page.on('dialog',d=>d.accept('저장 테스트'));
- await click('[aria-label="템플릿"]');await click('#saveTemplate');assert.equal(await page.locator('#list button').count(),1);
+ await click('[aria-label="템플릿"]');await click('#saveTemplate');await page.getByLabel('템플릿 이름',{exact:true}).fill('저장 테스트');await click('dialog .green');assert.equal(await page.locator('#list button').count(),1);
  await click('#copy');await page.locator('#toast').waitFor();
  const clip=await page.evaluate(async()=>{
   const [item]=await navigator.clipboard.read();

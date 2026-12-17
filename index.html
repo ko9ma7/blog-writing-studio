@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>글 작업실 · 블로그 에디터</title><link rel="stylesheet" href="style.css?v=14"><link rel="stylesheet" href="photo-editor.css?v=14"><link rel="stylesheet" href="components.css?v=14"><link rel="stylesheet" href="table-tools.css?v=14"></head>
+<title>글 작업실 · 블로그 에디터</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="photo-editor.css?v=14"><link rel="stylesheet" href="components.css?v=14"><link rel="stylesheet" href="table-tools.css?v=14"></head>
 <body>
 <header><b><i>W</i> 글 작업실</b><small id="status" role="status">이 기기에 저장</small>
 <button id="savePost">저장</button><button id="files">내 글</button><button id="preview">미리보기</button><button id="copyTitle">제목 복사</button><button class="green" id="copy" title="제목을 제외한 본문 전체 복사">전체 복사</button></header>
@@ -15,9 +15,10 @@
 <aside hidden><div class="row"><h2>템플릿</h2><button id="closeSide" aria-label="템플릿 닫기">✕</button></div>
 <div id="tabs"><button>추천</button><button>부분</button><button>전체</button><button>내 템플릿</button></div><input id="search" placeholder="템플릿 검색" aria-label="템플릿 검색">
 <button id="saveTemplate">＋ 현재 글 또는 선택 영역 저장</button><section id="list"></section></aside></main>
-<footer><span id="count"></span><span id="warn"></span><a id="naver" href="https://blog.naver.com/GoBlogWrite.naver" target="_blank" rel="noopener noreferrer">네이버 글쓰기 ↗</a></footer>
+<input type="file" id="personalFile" accept=".json" hidden>
+<footer><button id="credits" aria-label="제작자 및 사용 안내">© KO9MA LAB</button><span id="count"></span><span id="warn"></span><a id="naver" href="https://blog.naver.com/GoBlogWrite.naver" target="_blank" rel="noopener noreferrer">네이버 글쓰기 ↗</a></footer>
 <dialog><div class="row"><h2 id="heading"></h2><button id="close" aria-label="닫기">✕</button></div><section id="panel"></section></dialog>
 <input hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="photo" multiple>
 <input hidden type="file" accept=".json" id="restore"><input hidden type="file" accept=".json" id="importPost">
 <div id="toast" role="status" hidden></div>
-<script src="blog-writing-studio/scripts/draft.js?v=14"></script><script src="photo-editor.js?v=14"></script><script src="blocks.js?v=14"></script><script src="photos.js?v=14"></script><script src="templates.js"></script><script src="vault.js?v=17"></script><script src="layout-art.js?v=14"></script><script src="layouts.js?v=14"></script><script src="layout-editor.js?v=16"></script><script src="components.js?v=14"></script><script src="table-tools.js?v=14"></script><script src="app.js?v=17"></script><script src="compat.js?v=17"></script></body></html>
+<script src="blog-writing-studio/scripts/draft.js?v=14"></script><script src="photo-editor.js?v=14"></script><script src="blocks.js?v=14"></script><script src="photos.js?v=14"></script><script src="templates.js"></script><script src="vault.js?v=18"></script><script src="layout-art.js?v=14"></script><script src="layouts.js?v=14"></script><script src="layout-editor.js?v=16"></script><script src="components.js?v=14"></script><script src="table-tools.js?v=14"></script><script src="extensions.js?v=18"></script><script src="personal.js?v=18"></script><script src="app.js?v=18"></script><script src="compat.js?v=17"></script></body></html>

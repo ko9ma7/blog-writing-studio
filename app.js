@@ -126,10 +126,10 @@ function archive(){
 $('#restore').onchange=async e=>{
  try{
   const data=JSON.parse(await e.target.files[0].text());
-  const safe=d=>{if(typeof d.html!=='string')throw Error();return {title:String(d.title||''),name:String(d.name||'저장한 양식'),html:clean(d.html)}};
+  const safe=d=>{if(typeof d.html!=='string')throw Error();return {pinned:d.pinned===true,title:String(d.title||''),name:String(d.name||'저장한 양식'),html:clean(d.html)}};
   const active=safe(data.active),docs=data.drafts.map(safe),mine=data.mine.map(safe);
   const originals=(data.originals||[]).map(t=>{parseSource(t.html);return {name:String(t.name),html:String(t.html),plain:String(t.plain)}});if(!archive())return;state.originals=[...originals,...(state.originals||[])];
-  state.drafts.unshift(...docs);state.mine.unshift(...mine);load(active);render();dialog.close()
+  state.tools=savedTools([...state.tools,...savedTools(data.tools)]);state.drafts.unshift(...docs);state.mine.unshift(...mine);drawShortcuts();load(active);render();dialog.close()
  }catch{notify('글 작업실 백업 파일을 확인해 주세요')}finally{e.target.value=''}
 };
 function paper(html){
@@ -156,7 +156,7 @@ function render(){
    modal(t.name);
    btn(panel,'커서에 삽입',()=>insert(clean(t.html))).className='green';
    btn(panel,'새 글로 열기',()=>{if(archive()){load(t);dialog.close();if(innerWidth<=900)side.hidden=true}});
-   if(mine)btn(panel,'삭제',()=>{if(confirm('이 템플릿을 삭제할까요?')){state.mine.splice(state.mine.indexOf(t),1);save();render();dialog.close()}});
+   if(mine)templateControls(t);
    const preview=paper(t.html);
    if(!preview.querySelector('img[src^="data:"]')){
     const actions=el('div');panel.insertBefore(actions,preview);
@@ -175,13 +175,7 @@ function render(){
 for(const b of $('#tabs').children)b.onclick=()=>{tab=b.textContent;$('#search').value='';render()};
 $('#search').oninput=render;
 $('#closeSide').onclick=()=>side.hidden=true;
-$('#saveTemplate').onclick=()=>{
- const selected=range&&!range.collapsed&&body.contains(range.commonAncestorContainer);
- const box=el('div');if(selected)box.append(range.cloneContents());
- const html=selected?box.innerHTML:body.innerHTML;if(!html)return notify('저장할 내용을 작성하세요');
- const name=prompt(selected?'선택 영역 이름':'글 템플릿 이름',title.value);if(!name?.trim())return;
- state.mine.unshift({name,html:clean(html),title:selected?'':title.value});save();$('#tabs').lastElementChild.click()
-};
+$('#saveTemplate').onclick=savePersonal;
 side.hidden=true;render();
 
 // SmartEditor drops HTML list markers and <s> on external paste.
@@ -326,6 +320,8 @@ const icons=[
  ['특수문자','M3 20h6v-3a8 8 0 1 1 6 0v3h6',()=>{modal('특수문자');for(const c of '★☆♥♡✓✔☑●○■□◆◇※→←↑↓▶▷①②③④⑤⑥⑦⑧⑨⑩℃±×÷∞✨📌💡')btn(panel,c,()=>insert(c))}],
  ['AI 원고','M12 3q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9M19 2v5M16.5 4.5h5',markdown],
  ['점검','M4 3h16v18H4z M8 12l3 3 6-7',check],
+ ...communityTools.map(tool=>[tool.name,tool.icon,tool.run]),
+ ['내 도구','M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',personalTools],
  ['원본 양식','M3 3h13v14H3z M8 21h13V8 M6 7h7 M6 11h5',()=>nativeEditor()],
  ['결과 비교','M2 4h8v16H2z M14 4h8v16h-8z M5 12l2 2 10-9',()=>comparePaste()],
  ['라이브러리','M2 6h20v15H2z M5 3h14 M8 10h8',library],
@@ -357,5 +353,5 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();storePost()}
 });
 setupFormatTools();setupLayouts();
-setupComponents();
+setupComponents();setupPersonal();
 installVault();

@@ -107,3 +107,17 @@ article:has([data-slot]) #title{text-align:center;font-family:"나눔명조",ser
  #photoBar button{font-size:11px;padding:4px}
  [data-photos]{gap:3px}
 }
+#credits{font-size:11px;color:#476161;padding:4px 1px}
+#credits:hover{text-decoration:underline}
+#insert [data-personal]{color:#00704b;max-width:108px;overflow:hidden;text-overflow:ellipsis}
+.tool-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-top:10px}
+.tool-picks button{padding:8px 3px}
+#insert [data-personal]{margin-left:0}
+#insert [data-personal]+button:not([data-personal]){border-left:1px solid var(--line)}
+.tool-picks button[aria-pressed=true],.proposal-link[href]{color:#006640;background:#e2f7ed}
+.tool-picks button[aria-pressed=true]::before{content:"✓ "}
+.proposal-link{padding:7px;border-radius:4px;display:inline-block}
+.proposal-link:not([href]){color:#737e84}
+#panel button{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+#panel p{overflow-wrap:anywhere}
+@media(max-width:600px){footer span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}footer a{white-space:nowrap}#count{flex-shrink:2}}

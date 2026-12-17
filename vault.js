@@ -28,7 +28,8 @@ async function startVault(){
   const names={demo:' 양식 연습',assistant:' AI 원고함',original:' 원본 편집'};
   if(names[vaultKey])$('header b').lastChild.textContent=names[vaultKey];
   version=record?.version||0;
-  state={drafts:data.drafts||[],mine:data.mine||[],originals:data.originals||[]};
+  state={drafts:data.drafts||[],mine:data.mine||[],originals:data.originals||[],tools:savedTools(data.tools)};
+  drawShortcuts();
   load(data.active);
   ready=true;render();save();
   if(embedded&&!record)storePost();
@@ -44,7 +45,10 @@ function persist(){
  if(!ready||blocked)return;
  const value={...state,active:current()};
  const signature=JSON.stringify(value);
- if(signature===saved&&!failed)return;
+ if(signature===saved&&!failed){
+  if(!pending&&!scheduled)$('#status').textContent='이 기기에 저장됨';
+  return
+ }
  saved=signature;pending++;$('#status').textContent='저장 중…';
  const tx=db.transaction('workspaces','readwrite');
  const shelf=tx.objectStore('workspaces'),request=shelf.get(vaultKey);

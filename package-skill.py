@@ -13,6 +13,7 @@ runtime += [f for f in files if re.fullmatch(r'fonts/Nanum(Gothic|Myeongjo)-(Reg
 target = root/'outputs'/f'{name}.zip'
 target.parent.mkdir(exist_ok=True)
 with ZipFile(target, 'w', ZIP_DEFLATED) as archive:
+    archive.write(root/'LICENSE', name+'/LICENSE')
     for f in files:
         if re.fullmatch(name + r'/(SKILL.md|scripts/[\w-]+\.c?js|references/[\w-]+\.md)', f):
             archive.write(root/f, f)
