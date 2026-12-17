@@ -94,7 +94,18 @@ function nativeEditor(){
   return {html:changed?tpl.innerHTML:working.html,plain:changed?runs.map(n=>n.data).join('\n'):working.plain}
  }
  const actions=el('div');actions.className='native-actions';panel.append(actions);
- btn(actions,'호환 복사',()=>{
+ let copied=false;
+ btn(actions,'호환 복사',event=>{
+  const button=event.currentTarget;
+  copied=false;
+  keyboard.focus({preventScroll:true});keyboard.select();
+  try{
+   if(document.execCommand('copy')&&copied){
+    notify('호환 복사 완료 · 네이버에 붙여넣으세요');
+    return
+   }
+  }catch{}
+  finally{button.focus({preventScroll:true})}
   try{writeClipboard(portable(tpl),runs.map(n=>n.data).join('\n'),'호환 복사 완료 · 네이버에 붙여넣으세요')}
   catch(e){notify(e.message)}
  }).className='green';
@@ -115,7 +126,7 @@ function nativeEditor(){
  keyboard.value='키보드 복사 · 여기를 클릭한 뒤 Ctrl+A, Ctrl+C';keyboard.onclick=()=>keyboard.select();
  keyboard.oncopy=e=>{
   e.preventDefault();
-  try{e.clipboardData.setData('text/html',portable(tpl));e.clipboardData.setData('text/plain',runs.map(n=>n.data).join('\n'))}
+  try{e.clipboardData.setData('text/html',portable(tpl));e.clipboardData.setData('text/plain',runs.map(n=>n.data).join('\n'));copied=true}
   catch(err){notify(err.message)}
  };
  panel.append(keyboard)

@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch({channel:'chrome'});
+ const browser=await chromium.launch({headless:true});
  try{
  const page=await browser.newPage({viewport:{width:1373,height:780}});
  // Keep the user's desktop clipboard untouched even for local QA.
@@ -55,9 +55,12 @@ const assert=require('node:assert/strict');
  },html);
  await paste(fixture);
  await page.fill('.fields input','변경 <안전>');
+ await page.evaluate(()=>document.addEventListener('copy',e=>{
+  window.copiedHtml=e.clipboardData.getData('text/html')
+ },{once:true}));
  await page.getByText('호환 복사',{exact:true}).click();
  await page.locator('#heading').filter({hasText:'복사 완료'}).waitFor();
- const html=await page.evaluate(async()=>await (await (await navigator.clipboard.read())[0].getType('text/html')).text());
+ const html=await page.evaluate(()=>window.copiedHtml);
  assert.doesNotMatch(html,/data-input-buffer/);assert.match(html,/24px/);assert.match(html,/<b>변경 &lt;안전&gt;<\/b>/);
  await page.locator('dialog').getByText('결과 비교',{exact:true}).click();
  await paste(fixture.replace('원본','변경 &lt;안전&gt;'));
