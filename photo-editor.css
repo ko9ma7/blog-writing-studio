@@ -18,3 +18,4 @@ dialog:has(.photo-layout){width:min(1180px,97vw);max-height:96dvh}
 .shelf small{display:block;width:100%;padding:0 12px}
 @media(max-width:760px){.photo-layout{grid-template-columns:1fr}.photo-frame canvas{max-height:34dvh}.photo-stage{padding:8px}dialog:has(.photo-layout){padding:12px}}
 @media(max-width:490px){header b{font-size:0}header b i{display:inline-block;font-size:13px}header button{font-size:11px;padding:6px 4px}}
+.photo-fallback{padding:12px;background:#fff5e6;color:#783d00;line-height:1.65}

@@ -118,8 +118,12 @@ function drawShelf(){
 }
 async function copyPost(doc){
  const box=el('div');box.innerHTML=clean(doc.html);
- if(box.querySelector(localImage))return privatePhotos(exportHtml(box),box);
- await writeClipboard(exportHtml(box),box.textContent,'저장한 본문을 복사했습니다')
+ box.className='paper';box.style.cssText='position:fixed;left:-10000px;width:886px;pointer-events:none';
+ panel.append(box);
+ const plain=box.innerText;
+ box.remove();
+ if(box.querySelector(localImage))return privatePhotos(exportHtml(box),box,plain);
+ await writeClipboard(exportHtml(box),plain,'저장한 본문을 복사했습니다')
 }
 function installVault(){
  $('#savePost').onclick=storePost;
