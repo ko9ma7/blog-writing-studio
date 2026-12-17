@@ -69,7 +69,7 @@ function load(doc){
 }
 try{
  const raw=localStorage.getItem('writing-v1');
- if(raw){const data=JSON.parse(raw);state={drafts:data.drafts,mine:data.mine};saved=raw;load(data.active)}
+ if(raw){const data=JSON.parse(raw);state={drafts:data.drafts,mine:data.mine,originals:data.originals||[]};saved=raw;load(data.active)}
 }catch{failed=true;notify('저장된 글을 읽지 못했습니다')}
 window.onbeforeunload=e=>{if(failed){e.preventDefault();e.returnValue=true}};
 body.oninput=title.oninput=save;
@@ -128,7 +128,7 @@ $('#restore').onchange=async e=>{
   const data=JSON.parse(await e.target.files[0].text());
   const safe=d=>{if(typeof d.html!=='string')throw Error();return {title:String(d.title||''),name:String(d.name||'저장한 양식'),html:clean(d.html)}};
   const active=safe(data.active),docs=data.drafts.map(safe),mine=data.mine.map(safe);
-  if(!archive())return;
+  const originals=(data.originals||[]).map(t=>{parseSource(t.html);return {name:String(t.name),html:String(t.html),plain:String(t.plain)}});if(!archive())return;state.originals=[...originals,...(state.originals||[])];
   state.drafts.unshift(...docs);state.mine.unshift(...mine);load(active);render();dialog.close()
  }catch{notify('글 작업실 백업 파일을 확인해 주세요')}finally{e.target.value=''}
 };
@@ -182,9 +182,12 @@ function exportHtml(){
 async function copyContent(heading=false){
  const html=heading?null:exportHtml(),plain=heading?title.value:body.innerText;
  if(!plain.trim()&&!html)return notify('복사할 내용이 없습니다');
+ await writeClipboard(html,plain,heading?'제목을 복사했습니다':body.querySelector('img')?'사진 위치를 표시했습니다. 네이버에서 원본을 첨부하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.')
+}
+async function writeClipboard(html,plain,message){
  let ok=false;
  try{
-  if(heading)await navigator.clipboard.writeText(plain);
+  if(!html)await navigator.clipboard.writeText(plain);
   else await navigator.clipboard.write([new ClipboardItem({
    'text/html':new Blob([html],{type:'text/html'}),
    'text/plain':new Blob([plain],{type:'text/plain'})
@@ -199,9 +202,14 @@ async function copyContent(heading=false){
   document.addEventListener('copy',copy,{once:true});
   try{ok=document.execCommand('copy')&&ok}finally{document.removeEventListener('copy',copy)}
  }
- if(ok)notify(heading?'제목을 복사했습니다':body.querySelector('img')?'사진 위치를 표시했습니다. 네이버에서 원본을 첨부하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.');
- else{modal('내용을 선택하고 직접 복사하세요');const p=paper(html||esc(plain));getSelection().selectAllChildren(p)}
+ if(ok)notify(message);
+ else notify('복사 실패 · 내용 영역을 클릭하고 Ctrl+A, Ctrl+C를 사용하세요')
 }
+body.addEventListener('copy',e=>{
+ const s=getSelection();
+ if(!s.rangeCount||s.isCollapsed||!body.contains(s.anchorNode)||s.toString()!==body.innerText)return;
+ e.preventDefault();e.clipboardData.setData('text/html',exportHtml());e.clipboardData.setData('text/plain',body.innerText)
+});
 $('#copy').onclick=()=>copyContent();$('#copyTitle').onclick=()=>copyContent(true);
 function markdown(){
  modal('AI 원고 가져오기');
@@ -279,6 +287,8 @@ function setLink(){
 }
 try{setLink()}catch{}
 const icons=[
+ ['원본 양식','M3 3h13v14H3z M8 21h13V8 M6 7h7 M6 11h5',()=>nativeEditor()],
+ ['결과 비교','M2 4h8v16H2z M14 4h8v16h-8z M5 12l2 2 10-9',()=>comparePaste()],
  ['사진','M2 3h20v18H2z M2 18l7-8 5 6 3-3 5 5 M16 8h1',()=>$('#photo').click()],
  ['인용구','M10 6Q4 8 4 14v4h6v-6H5 M21 6q-6 2-6 8v4h6v-6h-5',()=>command('formatBlock','blockquote')],
  ['구분선','M2 12h20',()=>insert('<hr><p><br></p>')],
@@ -316,5 +326,6 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();if(!failed)notify('이 기기에 저장했습니다')}
 });
 if(!failed)save();
+
 
 

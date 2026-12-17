@@ -1,0 +1,134 @@
+'use strict';
+// Keep the original clipboard fragment inert. Only text fields enter the live page.
+let working=null;
+function parseSource(html){
+ const tpl=el('template');tpl.innerHTML=html;
+ const root=tpl.content;
+ if(!root.querySelector('[data-input-buffer^="INPUT_BUFFER_DATA;"]')||!root.querySelector('.se-component'))throw Error('네이버 글쓰기 본문에서 전체 선택 후 복사하세요.');
+ for(const n of root.querySelectorAll('*')){
+  if(!/^(DIV|P|SPAN|B|STRONG|I|U|S|EM|DEL|STRIKE|SUB|SUP|BR|HR|A|UL|OL|LI|TABLE|THEAD|TBODY|TFOOT|TR|TH|TD|COLGROUP|COL|BUTTON|BLOCKQUOTE|CITE|IMG|FIGURE|FIGCAPTION|PRE|CODE|LABEL|SECTION|ARTICLE|H[1-6]|MARK|SMALL|FONT)$/.test(n.tagName))throw Error('지원되지 않는 요소가 있습니다 · '+n.tagName);
+  for(const a of n.attributes){
+   if(/^on|^srcdoc$|^formaction$|^srcset$|^action$|^xlink/i.test(a.name)||(/^(href|src|data-href)$/i.test(a.name)&&a.value&&!/^(https?:\/\/|\/\/|#)/i.test(a.value))||(/style/i.test(a.name)&&/url\s*\(|expression\s*\(/i.test(a.value)))throw Error('허용할 수 없는 속성이 있어 가져오지 않았습니다.')
+  }
+ }
+ return tpl
+}
+function textRuns(root){
+ const list=[],walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ while(walker.nextNode()){
+  const n=walker.currentNode,p=n.parentElement;
+  if(!p?.closest('.__se-node')||p.closest('button,.se-blind,.se-placeholder,.__se_placeholder')||!n.data.replace(/[\u200b\ufeff]/g,'').trim())continue;
+  list.push(n)
+ }
+ return list
+}
+function pasteBox(label,accept){
+ const input=el('textarea');input.placeholder=label;input.setAttribute('aria-label',label);input.className='pastebox';
+ input.onpaste=e=>{
+  e.preventDefault();
+  try{accept(e.clipboardData.getData('text/html'),e.clipboardData.getData('text/plain'))}
+  catch(err){notify(err.message)}
+ };
+ panel.append(input);input.focus();return input
+}
+function nativeEditor(){
+ modal('네이버 원본 양식');
+ panel.append(el('p','네이버에서 원하는 양식을 적용하고 본문에서 Ctrl+A, Ctrl+C를 누르세요. 아래에 붙여넣으면 서식별로 문구를 바꿀 수 있습니다. 일반 원고는 그대로 남습니다.'));
+ pasteBox('네이버에서 복사한 양식을 여기에 붙여넣기',(html,plain)=>{
+  const tpl=parseSource(html);
+  working={html,plain,tpl,values:textRuns(tpl.content).map(n=>n.data)};nativeEditor()
+ });
+ const shelf=state.originals||[];
+ btn(panel,'저장한 원본 '+shelf.length+'개',()=>{
+  modal('저장한 원본 양식');
+  for(const item of shelf){
+   const row=el('div');panel.append(row);
+   btn(row,item.name,()=>{
+    try{const tpl=parseSource(item.html);working={...item,tpl};nativeEditor()}catch(e){notify(e.message)}
+   });
+   btn(row,'삭제',()=>{if(confirm('저장한 양식을 삭제할까요?')){shelf.splice(shelf.indexOf(item),1);save();nativeEditor()}})
+  }
+  btn(panel,'돌아가기',nativeEditor)
+ });
+ if(!working)return;
+ const {tpl}=working,root=tpl.content,runs=textRuns(root);
+ const names={text:'본문',table:'표',quotation:'인용',horizontalLine:'구분선',image:'사진',code:'코드'};
+ const blocks=[...root.querySelectorAll('.se-component')];
+ panel.append(el('p',blocks.map(n=>{const key=n.classList[1]?.slice(3);return names[key]||key}).join(' → ')));
+ panel.append(el('p','같은 브라우저의 네이버 편집기에 붙여넣으세요. 사진과 외부 서비스 요소의 유효성은 네이버에서 확인하세요. 변경 후에는 양식을 다시 저장하세요.'));
+ function output(){
+  const changed=runs.some((n,i)=>n.data!==working.values[i]);
+  return {html:changed?tpl.innerHTML:working.html,plain:changed?runs.map(n=>n.data).join('\n'):working.plain}
+ }
+ const actions=el('div');actions.className='native-actions';panel.append(actions);
+ btn(actions,'원본 형식 복사',()=>{
+  const {html,plain}=output();writeClipboard(html,plain,'원본 형식 복사 완료 · 네이버에 붙여넣으세요')
+ }).className='green';
+ btn(actions,'양식 저장',()=>{
+  const name=prompt('원본 양식 이름');if(!name?.trim())return;
+  state.originals=[{name,...output()},...shelf];save();
+  if(failed){state.originals=shelf;notify('저장 공간을 확인하세요');return}
+  nativeEditor()
+ });
+ btn(actions,'결과 비교',()=>comparePaste(output().html));
+ const fields=el('div');fields.className='fields';panel.append(fields);
+ runs.forEach((n,i)=>{
+  const label=el('label',(i+1)+' · '+(n.parentElement.closest('td,th')?'표':n.parentElement.closest('.se-quotation')?'인용':'문구'));
+  const input=el('input');input.value=n.data;input.oninput=()=>n.data=input.value;
+  label.append(input);fields.append(label)
+ });
+ const keyboard=el('textarea');keyboard.className='pastebox';keyboard.readOnly=true;
+ keyboard.value='키보드 복사 · 여기를 클릭한 뒤 Ctrl+A, Ctrl+C';keyboard.onclick=()=>keyboard.select();
+ keyboard.oncopy=e=>{
+  e.preventDefault();const {html,plain}=output();
+  e.clipboardData.setData('text/html',html);e.clipboardData.setData('text/plain',plain)
+ };
+ panel.append(keyboard)
+}
+function describe(html){
+ const tpl=el('template');tpl.innerHTML=html;const r=tpl.content;
+ const native=!!r.querySelector('.se-component');
+ const all=s=>[...r.querySelectorAll(s)];
+ const text=n=>n.textContent.replace(/[\u200b\ufeff]/g,'');
+ const compact=v=>v.replace(/\s+/g,' ').trim();
+ const list=(a,b)=>all(native?a:b);
+ const summary={
+  '글자 순서':(native?textRuns(r).map(n=>n.data).join(''):text(r)).replace(/\s/g,''),
+  '인용구':list('.se-quotation','blockquote').length,
+  '구분선':list('.se-horizontalLine','hr').length,
+  '표 구조':list('.se-table table','table').map(t=>[...t.rows].map(row=>row.cells.length).join('/')).join(', '),
+  '목록 항목':list('li','li').length,
+  '링크':list('.se-link[data-href]','a[href]').map(n=>n.dataset.href||n.getAttribute('href')).join(' '),
+  '사진':list('.se-image, .se-imageStrip','img').length,
+  '코드 블록':list('.se-code','pre').length
+ };
+ if(native){
+  summary['요소 순서']=all('.se-component').map(n=>[...n.classList].filter(c=>c!=='se-component'&&c.startsWith('se-')).join('.')).join(' → ');
+  summary['문단과 서식']=all('.se-text-paragraph').map(n=>[...n.classList].filter(c=>c.includes('align-')).join()+n.style.lineHeight+':'+textRuns(n).map(t=>{
+   const span=t.parentElement.closest('.__se-node');
+   return [compact(t.data),span.className,span.style.cssText,t.parentElement.tagName].join('/')
+  }).join('|')).join('\n')
+ }
+ return summary
+}
+function comparePaste(expected=exportHtml()){
+ modal('네이버 붙여넣기 결과 비교');
+ panel.append(el('p','붙여넣은 네이버 본문을 Ctrl+A, Ctrl+C로 다시 복사한 뒤 아래에 붙여넣으세요. 현재 원고는 바뀌지 않습니다.'));
+ const original=describe(expected);
+ if(!original['요소 순서'])original['사진']=body.querySelectorAll('img').length;
+ const results=el('section');
+ pasteBox('네이버에서 다시 복사한 결과 붙여넣기',html=>{
+  parseSource(html);const actual=describe(html);results.replaceChildren();
+  let differences=0;
+  for(const [key,value] of Object.entries(original)){
+   const same=value===actual[key];if(!same)differences++;
+   const line=el('details'),heading=el('summary',(same?'일치 · ':'차이 · ')+key);
+   line.append(heading,el('pre','원고\n'+(value||'없음')+'\n\n네이버\n'+(actual[key]||'없음')));
+   results.append(line)
+  }
+  results.prepend(el('h3',differences+'개 항목에 차이가 있습니다'));
+  results.append(el('p','글자 순서는 공백을 제외합니다. 화면 간격, 실제 파일, 링크 접근 권한은 별도로 확인하세요.'))
+ });
+ panel.append(results)
+}
+

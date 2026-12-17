@@ -49,3 +49,9 @@ dialog::backdrop{background:#11233155}dialog button{margin:4px}textarea{height:3
 #toast{position:fixed;bottom:54px;left:50%;transform:translateX(-50%);color:white;background:#253839;border-radius:7px;padding:12px 20px;width:max-content;max-width:92vw}
 @media(max-width:900px){article{padding:40px 6% 130px}aside{position:fixed;top:154px;right:0;width:min(320px,100%);height:calc(100dvh - 188px);box-shadow:-5px 0 20px #0001}header,nav,.tools,footer{padding-inline:6px}header button{padding:6px;font-size:12px}small{display:none}header b{font-size:14px}#title{font-size:25px;padding-bottom:25px}footer{font-size:11px}header{gap:2px}#toast{white-space:normal}}
 @media(max-width:405px){header i{display:none}header button{padding:6px 4px}header b{font-size:13px}}
+.pastebox{height:64px;background:#f5faf7;border:1px dashed #19815b}
+.fields label{display:grid;grid-template-columns:78px 1fr;align-items:center;color:#54635d;font-size:13px}
+.fields input{margin:4px 0;color:#111;font-size:15px}
+.native-actions{position:sticky;top:-22px;background:white;padding:10px 0}
+details{padding:10px;border-bottom:1px solid var(--line)}summary{cursor:pointer}details pre{overflow-wrap:anywhere}
+#panel button{max-width:100%;white-space:normal;overflow-wrap:anywhere}

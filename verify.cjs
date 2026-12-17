@@ -22,7 +22,14 @@ const assert=require('node:assert/strict');
  await page.locator('#body').focus();await page.keyboard.press('Control+a');await page.keyboard.press('Control+b');
  page.on('dialog',d=>d.accept('저장 테스트'));
  await click('#saveTemplate');assert.equal(await page.locator('#list button').count(),1);
- await click('#copy');console.log(await page.textContent('#toast'));
+ await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+ await click('#copy');await page.locator('#toast').waitFor();
+ const clip=await page.evaluate(async()=>{
+  const [item]=await navigator.clipboard.read();
+  return [await (await item.getType('text/html')).text(),await (await item.getType('text/plain')).text()]
+ });
+ assert.match(clip[0],/<table/);assert.match(clip[0],/24px/);assert.match(clip[1],/인용문/);
+ await click('#copyTitle');await page.waitForFunction(async()=>await navigator.clipboard.readText()==='예시 제목',null,{timeout:2500});
  await click('#files');await page.getByText('새 글',{exact:true}).click();assert.equal(await page.inputValue('#title'),'');
  await click('#files');await page.getByText('예시 제목',{exact:true}).click();assert.equal(await page.inputValue('#title'),'예시 제목');
  await page.setViewportSize({width:360,height:740});await page.reload();
