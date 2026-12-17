@@ -179,12 +179,26 @@ function exportHtml(){
  out.querySelectorAll('img').forEach(img=>img.replaceWith(el('span','[사진 첨부 · '+img.alt+']')));
  return out.innerHTML
 }
-function copyContent(heading=false){
+async function copyContent(heading=false){
  const html=heading?null:exportHtml(),plain=heading?title.value:body.innerText;
  if(!plain.trim()&&!html)return notify('복사할 내용이 없습니다');
- const copy=e=>{e.preventDefault();e.clipboardData.setData('text/plain',plain);if(html)e.clipboardData.setData('text/html',html)};
- document.addEventListener('copy',copy,{once:true});
- const ok=document.execCommand('copy');document.removeEventListener('copy',copy);
+ let ok=false;
+ try{
+  if(heading)await navigator.clipboard.writeText(plain);
+  else await navigator.clipboard.write([new ClipboardItem({
+   'text/html':new Blob([html],{type:'text/html'}),
+   'text/plain':new Blob([plain],{type:'text/plain'})
+  })]);
+  ok=true
+ }catch{
+  const copy=e=>{
+   e.preventDefault();e.clipboardData.setData('text/plain',plain);
+   if(html)e.clipboardData.setData('text/html',html);
+   ok=true
+  };
+  document.addEventListener('copy',copy,{once:true});
+  try{ok=document.execCommand('copy')&&ok}finally{document.removeEventListener('copy',copy)}
+ }
  if(ok)notify(heading?'제목을 복사했습니다':body.querySelector('img')?'사진 위치를 표시했습니다. 네이버에서 원본을 첨부하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.');
  else{modal('내용을 선택하고 직접 복사하세요');const p=paper(html||esc(plain));getSelection().selectAllChildren(p)}
 }
