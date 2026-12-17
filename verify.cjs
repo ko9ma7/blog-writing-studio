@@ -4,9 +4,21 @@ const assert=require('node:assert/strict');
  const browser=await chromium.launch({channel:'chrome'});
  try{
  const page=await browser.newPage({viewport:{width:1373,height:780}});
+ // Keep the user's desktop clipboard untouched even for local QA.
+ await page.addInitScript(()=>{
+  let entries=[];
+  Object.defineProperty(navigator,'clipboard',{value:{
+   write:async items=>{for(const item of items)for(const type of item.types)await item.getType(type);entries=items},
+   writeText:async text=>{entries=[new ClipboardItem({'text/plain':new Blob([text],{type:'text/plain'})})]},
+   read:async()=>entries,readText:async()=>entries[0]?.types.includes('text/plain')?(await entries[0].getType('text/plain')).text():''
+  }});
+ });
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(3500);
  await page.goto(process.argv[2]||require('node:url').pathToFileURL(require('node:path').resolve('index.html')).href);
  const click=s=>page.locator(s).click();
+ const ready=()=>page.waitForSelector('body[data-ready="true"]');
+ const stored=()=>page.locator('#status').filter({hasText:'저장됨'}).waitFor();
+ await ready();
  assert.equal(await page.locator('#list button').count(),34);
  await click('[aria-label="템플릿"]');await click('#tabs button:nth-child(2)');assert.equal(await page.locator('#list button').count(),39);
  await click('#list button:first-of-type');await click('dialog .green');
@@ -17,12 +29,11 @@ const assert=require('node:assert/strict');
  assert.equal(await page.inputValue('#title'),'예시 제목');
  console.log((await page.innerHTML('#body')).slice(0,550));
  for(const tag of ['strong','blockquote','hr','table','ul'])assert.ok(await page.locator('#body '+tag).count(),tag);
- await page.keyboard.press('Control+s');await page.reload();
+ await page.keyboard.press('Control+s');await stored();await page.reload();await ready();
  assert.equal(await page.inputValue('#title'),'예시 제목');
  await page.locator('#body').focus();await page.keyboard.press('Control+a');await page.keyboard.press('Control+b');
  page.on('dialog',d=>d.accept('저장 테스트'));
  await click('[aria-label="템플릿"]');await click('#saveTemplate');assert.equal(await page.locator('#list button').count(),1);
- await page.context().grantPermissions(['clipboard-read','clipboard-write']);
  await click('#copy');await page.locator('#toast').waitFor();
  const clip=await page.evaluate(async()=>{
   const [item]=await navigator.clipboard.read();
@@ -32,17 +43,16 @@ const assert=require('node:assert/strict');
  await click('#copyTitle');await page.waitForFunction(async()=>await navigator.clipboard.readText()==='예시 제목',null,{timeout:2500});
  await click('#files');await page.getByText('새 글',{exact:true}).click();assert.equal(await page.inputValue('#title'),'');
  await click('#files');await page.getByText('예시 제목',{exact:true}).click();assert.equal(await page.inputValue('#title'),'예시 제목');
- await page.setViewportSize({width:360,height:740});await page.reload();
+ await stored();await page.setViewportSize({width:360,height:740});await page.reload();await ready();
  assert.ok(await page.locator('aside').isHidden());
  await click('[aria-label="템플릿"]');assert.ok(await page.locator('aside').isVisible());
  await page.keyboard.press('Escape');assert.ok(await page.locator('aside').isHidden());
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360);
  await click('[aria-label="원본 양식"]');
  const fixture='<span data-input-buffer="INPUT_BUFFER_DATA;test"></span><div class="se-component se-text se-l-default"><div class="se-drop-indicator"><div class="se-module-text"><p class="se-text-paragraph"><span class="__se-node se-fs24"><b>원본</b></span></p></div></div></div>';
- const paste=async html=>{
-  await page.evaluate(async value=>navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([value],{type:'text/html'})})]),html);
-  await page.locator('.pastebox').first().press('Control+v');
- };
+ const paste=html=>page.locator('.pastebox').first().evaluate((box,value)=>{
+  const data=new DataTransfer();data.setData('text/html',value);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,cancelable:true,bubbles:true}))
+ },html);
  await paste(fixture);
  await page.fill('.fields input','변경 <안전>');
  await page.getByText('호환 복사',{exact:true}).click();
@@ -93,11 +103,3 @@ const assert=require('node:assert/strict');
  assert.deepEqual(errors,[]);console.log('PASS');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
-
-
-
-
-
-
-
-

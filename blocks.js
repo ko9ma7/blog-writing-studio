@@ -73,17 +73,3 @@ function setupFormatTools(){
  };
  document.querySelector('[data-command="justifyRight"]').after(spacing)
 }
-function imageOptions(img){
- modal('사진 편집');
- const thumb=img.cloneNode();thumb.style.cssText='display:block;margin:auto;max-height:240px';panel.append(thumb);
- panel.append(el('p',img.naturalWidth+' × '+img.naturalHeight+' px · '+(img.src.startsWith('data:')?'PC 사진':'웹 사진')));
- const desc=el('input');desc.value=img.alt;desc.placeholder='사진 대체 텍스트';panel.append(desc);
- const width=el('input');width.type='number';width.placeholder='사진 폭 (px)';width.min=1;width.max=886;width.value=img.getAttribute('width')||'';
- panel.append(width);
- btn(panel,'적용',()=>{
-  if(!width.checkValidity())return notify('폭은 1~886px 사이로 지정하세요');
-  img.alt=desc.value;if(width.value)img.width=Number(width.value);else img.removeAttribute('width');save();dialog.close()
- }).className='green';
- btn(panel,'사진 삭제',()=>{if(confirm('원고에서 이 사진을 뺄까요?')){img.remove();save();dialog.close()}});
- if(img.src.startsWith('data:'))btn(panel,'사진만 복사',async()=>{try{await copyPng(img);notify('사진 복사 완료')}catch{notify('복사 실패')}})
-}

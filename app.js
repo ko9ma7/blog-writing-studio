@@ -40,7 +40,8 @@ function clean(html){
   if(tag==='img'){
    const src=node.getAttribute('src')||'';
    if(!photoAddress(src)&&!/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src)){parent.append('[사진 다시 첨부]');return}
-   n.referrerPolicy='no-referrer';n.src=src;n.alt=node.alt;if(node.hasAttribute('width')&&node.width>0&&node.width<=886)n.width=node.width
+   n.referrerPolicy='no-referrer';n.src=src;n.alt=node.alt;if(['left','center','right'].includes(node.dataset.align))alignImage(n,node.dataset.align);if(node.hasAttribute('width')&&node.width>0&&node.width<=886)n.width=node.width
+   if(isNaverPhoto(node.dataset.upload))n.dataset.upload=node.dataset.upload;
   }
   if(tag==='font'){n.style.color=node.color;n.style.fontFamily=node.face}
   for(const k of ['color','backgroundColor','fontWeight','fontStyle','fontSize','fontFamily','textDecorationLine','textAlign','lineHeight','verticalAlign']){
@@ -53,29 +54,17 @@ function clean(html){
  }
  tmp.content.childNodes.forEach(n=>add(out,n));return out.innerHTML
 }
-function current(){return {title:title.value,html:body.innerHTML}}
+let activeId=null;function current(){return {id:activeId,title:title.value,html:body.innerHTML}}
 function save(){
  const text=body.innerText;
  $('#count').textContent=Array.from(text.trim()).length+'자 · 공백 제외 '+Array.from(text.replace(/\s/g,'')).length+'자';
- $('#warn').textContent=[text.match(/\[[^\]\n]+\]/g)?.length+'칸 남음',body.querySelector('img[src^=data]')?'PC 사진 별도 복사':'',body.querySelector('pre')?'코드 서식 확인':''].filter(s=>s&&!s.startsWith('undefined')).join(' · ');
- try{
-  const next=JSON.stringify({...state,active:current()});
-  if(next!==saved){
-   if(localStorage.getItem('writing-v1')!==(saved||null))throw Error('conflict');
-   localStorage.setItem('writing-v1',next);saved=next
-  }
-  failed=false;$('#status').textContent='이 기기에 저장됨'
- }catch(e){failed=true;$('#status').textContent='저장 실패';$('#warn').textContent=e.message==='conflict'?'다른 탭 변경 · 백업 필요':'저장 실패 · 내 글에서 백업'}
+ $('#warn').textContent=[text.match(/\[[^\]\n]+\]/g)?.length+'칸 남음',body.querySelector(localImage)?'PC 사진 연결 필요':'',body.querySelector('pre')?'코드 서식 확인':''].filter(s=>s&&!s.startsWith('undefined')).join(' · ');
+ persist()
 }
 function load(doc){
- range=null;title.value=doc?.title||'';body.innerHTML=clean(doc?.html||'');$('main').scrollTop=0;save()
+ range=null;activeId=doc?.id||null;title.value=doc?.title||'';body.innerHTML=clean(doc?.html||'');$('main').scrollTop=0;save()
 }
-try{
- const raw=localStorage.getItem('writing-v1');
- if(raw){const data=JSON.parse(raw);state={drafts:data.drafts,mine:data.mine,originals:data.originals||[]};saved=raw;load(data.active)}
-}catch{failed=true;notify('저장된 글을 읽지 못했습니다')}
-window.onbeforeunload=e=>{if(failed){e.preventDefault();e.returnValue=true}};
-body.oninput=title.oninput=save;
+body.oninput=title.oninput=scheduleSave;
 document.addEventListener('selectionchange',()=>{
  const s=getSelection();if(!s.rangeCount||!body.contains(s.anchorNode)||!body.contains(s.focusNode))return;
  range=s.getRangeAt(0).cloneRange();
@@ -117,25 +106,15 @@ function backup(){
  a.download='writing-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 function archive(){
+ flush();
  if(!title.value&&!body.textContent&&!body.querySelector('img,table,hr'))return true;
- state.drafts.unshift(current());save();
- if(failed){state.drafts.shift();notify('백업 파일을 내려받고 저장 공간을 확인하세요');return false}
- return true
+ if(failed||blocked)return false;
+ const doc=current();
+ if(!state.drafts.some(d=>d.title===doc.title&&d.html===doc.html)){
+  storePost()
+ }
+ return !failed
 }
-function files(){
- modal('내 글 · 이 브라우저에만 저장됩니다');
- btn(panel,'새 글',()=>{if(archive()){load();dialog.close();title.focus()}});
- btn(panel,'현재 글 보관',()=>{if(archive())files()});
- btn(panel,'전체 백업',backup);
- btn(panel,'백업 가져오기',()=>$('#restore').click());
- panel.append(el('h3','보관한 글 '+state.drafts.length+'개'));
- state.drafts.forEach((doc,i)=>{
-  const row=el('div');panel.append(row);
-  btn(row,doc.title||'제목 없음 '+(state.drafts.length-i),()=>{if(archive()){load(doc);dialog.close()}});
-  btn(row,'삭제',()=>{if(confirm('보관본을 삭제할까요?')){state.drafts.splice(i,1);save();files()}})
- })
-}
-$('#files').onclick=files;
 $('#restore').onchange=async e=>{
  try{
   const data=JSON.parse(await e.target.files[0].text());
@@ -200,6 +179,8 @@ function exportHtml(editor=body){
  out.querySelectorAll('td,th').forEach(c=>{c.style.border='1px solid #cccccc';c.style.padding='8px'});
  out.querySelectorAll('table').forEach(t=>{t.style.borderCollapse='collapse';t.style.width='100%'});
  for(const img of out.querySelectorAll('img')){
+  if(isNaverPhoto(img.dataset.upload))img.src=img.dataset.upload;
+  delete img.dataset.upload;
   if(img.parentElement.matches('p,div')&&img.parentElement!==out&&img.parentElement.childNodes.length===1)img.parentElement.replaceWith(img)
  }
  return out.innerHTML
@@ -207,7 +188,7 @@ function exportHtml(editor=body){
 async function copyContent(heading=false){
  const html=heading?null:exportHtml(),plain=heading?title.value:body.innerText;
  if(!plain.trim()&&!html)return notify('복사할 내용이 없습니다');
- if(!heading&&body.querySelector('img[src^="data:"]'))return privatePhotos(html);
+ if(!heading&&body.querySelector(localImage))return privatePhotos(html);
  await writeClipboard(html,plain,heading?'제목을 복사했습니다':body.querySelector('img')?'본문과 웹 사진을 복사했습니다. 네이버에서 로딩을 확인하세요.':'본문을 복사했습니다. 네이버 본문에 Ctrl+V로 붙여넣으세요.')
 }
 async function writeClipboard(html,plain,message){
@@ -236,7 +217,7 @@ body.addEventListener('copy',e=>{
  const s=getSelection();
  if(!s.rangeCount||s.isCollapsed||!body.contains(s.anchorNode)||s.getRangeAt(0).cloneContents().textContent!==body.textContent)return;
  e.preventDefault();
- if(body.querySelector('img[src^="data:"]')){setTimeout(()=>privatePhotos(exportHtml()),0);return}
+ if(body.querySelector(localImage)){setTimeout(()=>privatePhotos(exportHtml()),0);return}
  e.clipboardData.setData('text/html',exportHtml());e.clipboardData.setData('text/plain',body.innerText)
 });
 $('#copy').onclick=()=>copyContent();$('#copyTitle').onclick=()=>copyContent(true);
@@ -245,28 +226,7 @@ function markdown(){
  panel.append(el('p','첫 줄의 # 제목과 본문을 붙여넣으세요. ## 소제목, **강조**, > 인용, 목록, 링크, 표를 지원합니다.'));
  const input=el('textarea');input.placeholder='# 글 제목\n## 소제목\n첫 문단';panel.append(input);input.focus();
  btn(panel,'원고 넣기',()=>{
-  const lines=input.value.trim().replace(/\r/g,'').split('\n');if(!lines[0])return;
-  const head=lines[0].startsWith('# ')?lines.shift().slice(2):'';
-  const inline=s=>{
-   const photo=s.match(/^!\[([^\]]*)\]\((https:\/\/\S+)\)$/);
-   if(photo&&photoAddress(photo[2]))return photoTag(photo[2],photo[1]);
-   return esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g,'<a href="$2">$1</a>')
-  };
-  let html='',group='',code=false;
-  for(const line of lines){
-   const type=/^[-*] /.test(line)?'ul':/^\d+\. /.test(line)?'ol':/^\|.*\|$/.test(line)?'table':'';
-   if(!code&&group!==type){if(group)html+='</'+group+'>';if(type)html+='<'+type+'>';group=type}
-   if(line.startsWith('```')){html+=code?'</pre>':'<pre>';code=!code;continue}
-   if(code){html+=esc(line)+'\n';continue}
-   if(!line.trim())continue;
-   if(type==='table'){
-    if(!/^\|[\s|:-]+\|$/.test(line))html+='<tr>'+line.slice(1,-1).split('|').map(v=>'<td>'+inline(v.trim())+'</td>').join('')+'</tr>';continue
-   }
-   if(line==='---'){html+='<hr>';continue}
-   const tag=type?'li':line.startsWith('## ')?'h2':line.startsWith('### ')?'h3':line.startsWith('> ')?'blockquote':'p';
-   html+='<'+tag+'>'+inline(line.replace(/^(#{2,3}|>|[-*]|\d+\.) /,''))+'</'+tag+'>'
-  }
-  if(group)html+='</'+group+'>';
+  const {title:head,html}=parseDraft(input.value);
   if(head&&!title.value)title.value=head;
   insert(clean(html));save()
  }).className='green'
@@ -362,16 +322,8 @@ for(const [name,label,hint] of [['bold','𝐁','굵게'],['italic','𝐼','기�
 }
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!dialog.open)side.hidden=true;
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();if(!failed)notify('이 기기에 저장했습니다')}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();storePost()}
 });
 setupFormatTools();
 body.addEventListener('click',e=>{if(e.target.tagName==='IMG')imageOptions(e.target)});
-if(!failed)save();
-
-
-
-
-
-
-
-
+installVault();
