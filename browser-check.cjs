@@ -73,7 +73,7 @@ const report=(name,pass,detail)=>{console.log(pass?'PASS':'FAIL',name,pass?'':JS
  report('fresh studio',roundTrip.join()==='160,160,true,3',roundTrip);
  await fresh.close();await page.bringToFront();
  await click('#close');await click('#files');await button('새 글');
- await button('템플릿');await button('직접 써 본 제품 리뷰');await button('커서에 삽입');
+ await button('템플릿');await button('전체');await button('직접 써 본 제품 리뷰');await button('커서에 삽입');
  await locator('#body').press('Control+End');
  if(url.startsWith('https:')){
   await button('사진');await button('테스트 사진 넣기');await page.waitForSelector('#body img');await click('#savePost');await ready();await page.reload();await ready();
@@ -90,7 +90,11 @@ const report=(name,pass,detail)=>{console.log(pass?'PASS':'FAIL',name,pass?'':JS
    await button(tab);
    for(const item of await locator('#list button').all()){
     await item.click();
-    const expected=await locator('.paper').evaluate(n=>({text:n.innerText,quote:n.querySelectorAll('blockquote').length,table:n.querySelectorAll('table').length,lines:n.querySelectorAll('hr').length}));
+    const expected=await locator('.paper').evaluate(n=>{
+     const tmp=n.cloneNode(true);
+     for(const slot of tmp.querySelectorAll('[data-slot]'))slot.textContent='[사진 '+slot.dataset.slot+']';
+     return {text:tmp.textContent,quote:n.querySelectorAll('blockquote').length,table:n.querySelectorAll('table,[data-photos="2"],[data-photos="3"]').length,lines:n.querySelectorAll('hr').length}
+    });
     await button('양식 복사');await locator('#heading').filter({hasText:'양식을 복사했습니다'}).waitFor();
     const got=await paste();
     const compact=t=>t.replace(/\s/g,'');
@@ -98,7 +102,7 @@ const report=(name,pass,detail)=>{console.log(pass?'PASS':'FAIL',name,pass?'':JS
     await click('#close');count++
    }
   }
-  report('73 template transfers',count===73&&issues.length===0,count)
+  report('81 template transfers',count===81&&issues.length===0,count)
  }
  report('page errors',errors.length===0,errors);
  assert.deepEqual(issues,[])

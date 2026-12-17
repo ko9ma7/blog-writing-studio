@@ -1,6 +1,7 @@
 'use strict';
 // Keep the previous localStorage record intact for migration and recovery.
-const vaultKey=document.querySelector('#embedded-draft')?.dataset.key||'workspace';
+const workspace=new URLSearchParams(location.search).get('studio');
+const vaultKey=document.querySelector('#embedded-draft')?.dataset.key||(['demo','assistant'].includes(workspace)?workspace:'workspace');
 let db,version=0,ready=false,pending=0,scheduled=0,blocked=false;
 const openVault=()=>new Promise((resolve,reject)=>{
  const request=indexedDB.open('writing-studio',1);
@@ -22,7 +23,9 @@ async function startVault(){
    q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)
   });
   const embedded=document.querySelector('#embedded-draft');
-  const data=record?.data||(embedded?{active:JSON.parse(embedded.textContent)}:JSON.parse(localStorage.getItem('writing-v1')||'{}'));
+  const data=record?.data||(embedded?{active:JSON.parse(embedded.textContent)}:
+   vaultKey==='demo'?{active:designs[0]}:vaultKey==='assistant'?{}:JSON.parse(localStorage.getItem('writing-v1')||'{}'));
+  if(['demo','assistant'].includes(vaultKey))$('header b').lastChild.textContent=vaultKey==='demo'?' 양식 연습':' AI 원고함';
   version=record?.version||0;
   state={drafts:data.drafts||[],mine:data.mine||[],originals:data.originals||[]};
   load(data.active);
@@ -109,6 +112,11 @@ function drawShelf(){
    btn(row,doc.title||'제목 없음 '+(docs.length-i),()=>openPost(doc));
    btn(row,'전체 복사',()=>copyPost(doc));
    btn(row,'파일',()=>exportPost(doc));
+   if(doc.id&&location.protocol==='https:'){
+    const link=el('a','바로가기');link.href='#post/'+doc.id;
+    link.onclick=e=>{e.preventDefault();openPost(doc);history.replaceState(null,'',link.href)};
+    row.append(link)
+   }
    btn(row,'삭제',()=>{if(confirm('보관본을 삭제할까요?')){state.drafts.splice(state.drafts.indexOf(doc),1);if(activeId===doc.id)activeId=null;save();refresh()}});
    const orig=el('template');orig.innerHTML=doc.html;
    row.append(el('small',(doc.updated?new Date(doc.updated).toLocaleString('ko-KR')+' · ':'')+'사진 '+orig.content.querySelectorAll('img').length+'장 · '+orig.content.textContent.trim().length+'자'))

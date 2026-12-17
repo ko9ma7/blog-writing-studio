@@ -149,6 +149,14 @@ function imageOptions(img){
  }
  const link=label('연결 주소',el('input'));link.placeholder='https://';link.value=img.closest('a')?.href||'';
  const bottom=buttonRow(stage);
+ btn(bottom,'이미지 복사',async()=>{
+  if(!readable)return notify('사진을 읽을 수 없습니다. 원본을 PC에서 선택하세요.');
+  try{
+   const blob=new Promise((resolve,reject)=>rendered().toBlob(b=>b?resolve(b):reject(Error()),'image/png'));
+   await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+   notify('이미지 복사 완료 · 네이버에 Ctrl+V')
+  }catch{notify('사진 복사 실패 · 이미지 다운로드를 이용하세요')}
+ });
  btn(bottom,'사진 교체',()=>file.click());
  file.onchange=async()=>{
   const f=file.files[0];if(!f||!/^image\/(png|jpeg|gif|webp)$/.test(f.type))return;
@@ -162,7 +170,7 @@ function imageOptions(img){
   if(!readable)return;
   const a=el('a');a.download='photo.png';a.href=rendered().toDataURL();a.click()
  });
- btn(bottom,'사진 삭제',()=>{if(confirm('원고에서 이 사진을 뺄까요?')){img.remove();save();dialog.close()}});
+ btn(bottom,'사진 삭제',()=>{if(confirm('원고에서 이 사진을 뺄까요?')){const slot=img.closest('[data-slot]');if(slot)slot.replaceChildren();else img.remove();save();dialog.close()}});
  if(priorImages.has(img))btn(bottom,'이전 사진 복원',()=>{img.replaceWith(priorImages.get(img));save();dialog.close()});
  const end=buttonRow(controls);
  btn(end,'취소',()=>dialog.close());

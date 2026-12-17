@@ -9,7 +9,9 @@ const root=fs.existsSync(path.join(__dirname,'editor','index.html'))?path.join(_
 const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n');
 let post;
 if(input.endsWith('.json')){
- const data=JSON.parse(fs.readFileSync(input,'utf8'));
+ let data=JSON.parse(fs.readFileSync(input,'utf8').replace(/^\ufeff/,''));
+ if(Array.isArray(data.blocks)&&!data.format)data=require('./import-post.cjs')(input);
+ if(data.format==='writing-layout/1')data=require('./fill-layout.cjs')(data,photos);
  if(data.format!=='writing-studio/1'||typeof data.title!=='string'||typeof data.html!=='string')throw Error('지원하지 않는 원고입니다');
  post={title:data.title,html:data.html}
 }else{
