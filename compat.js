@@ -86,8 +86,9 @@ function portable(tpl,editing=false){
    out.insertAdjacentHTML('beforeend',html)
   }
  }
+ out.innerHTML=clean(out.innerHTML);
  if(!editing){transferFormatting(out);layoutExport(out)}
- return clean(out.innerHTML)
+ return out.innerHTML
 }
 function pasteBox(label,accept){
  const input=el('textarea');input.placeholder=label;input.setAttribute('aria-label',label);input.className='pastebox';

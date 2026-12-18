@@ -56,18 +56,31 @@ function samplePhoto(slot){
  const match=[...t.content.querySelectorAll('[data-art="'+key+'"]')].find(n=>!!n.closest('[data-photos="1"]')===wide)||original;
  return 'https://ko9ma7.github.io/blog-writing-studio/samples/'+key+(match.closest('[data-photos="1"]')?'-wide':'')+'.jpg'
 }
+// The receiving editor may read the HTML width attribute before applying CSS.
+function fitSlotPhoto(img,slot){
+ const cell=slot.closest('td,th');
+ const pixels=(value,base)=>value.endsWith('%')?parseFloat(value)*base/100:
+  value.endsWith('px')?parseFloat(value):base;
+ let width=886;
+ const container=cell?.closest('table');
+ if(container){
+  const table=pixels(container.style.width,886);
+  width=pixels(cell.style.width,table)-pixels(cell.style.paddingLeft||'0px',table)-pixels(cell.style.paddingRight||'0px',table)
+ }
+ img.width=Math.max(1,Math.min(886,Math.round(width)));
+ img.style.cssText='display:block;width:100%;max-width:100%;height:auto;margin:0'
+}
 function layoutExport(out){
  for(const slot of out.querySelectorAll('[data-slot]')){
   if(!slot.querySelector('img')){
    const src=samplePhoto(slot);
    if(src){
     const img=el('img');img.src=src;img.alt=slot.dataset.slot;
-    img.style.cssText='display:block;width:100%;height:auto';
-    img.width=slot.closest('td')?620:886;
     slot.replaceChildren(img)
    }
   }
   if(!slot.querySelector('img')){slot.replaceWith(el('p','[사진 '+slot.dataset.slot+']'));continue}
+  fitSlotPhoto(slot.querySelector('img'),slot);
   slot.replaceWith(...slot.childNodes)
  }
  for(const row of out.querySelectorAll('[data-photos]')){
@@ -78,10 +91,20 @@ function layoutExport(out){
   for(const part of parts){
    const cell=tr.insertCell();cell.style.cssText='border:none;padding:2px;vertical-align:middle;width:'+100/parts.length+'%';
    const img=part.matches('img')?part:part.querySelector('img');
-   if(img){img.width=Math.floor(886/parts.length)-4;img.style.cssText='width:100%;height:auto;display:block'}
+   if(img){img.width=Math.floor(886/parts.length)-4;img.style.cssText='width:100%;max-width:100%;height:auto;display:block'}
    cell.append(part)
   }
   row.replaceWith(table)
+ }
+ for(const table of out.querySelectorAll('table')){
+  const style=table.style;
+  style.tableLayout='fixed';style.maxWidth='100%';style.boxSizing='border-box';
+  if(/^\d+(\.\d+)?%$/.test(style.width))table.setAttribute('width',style.width);
+  if(style.marginLeft==='auto'&&style.marginRight==='auto')table.setAttribute('align','center');
+  for(const row of table.rows)for(const cell of row.cells){
+   cell.style.boxSizing='border-box';
+   if(cell.style.width.endsWith('%'))cell.setAttribute('width',cell.style.width)
+  }
  }
 }
 function availableSlots(start){

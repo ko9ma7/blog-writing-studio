@@ -30,6 +30,34 @@ const {chromium}=require('playwright');
  }
  await list.first().click();
  assert.equal(await slots.count(),11);
+ // Paste without the studio stylesheet, including after replacing every sample.
+ const failures=await page.evaluate(async data=>{
+  const host=document.createElement('div'),root=host.attachShadow({mode:'open'});
+  document.body.append(host);
+  const source=document.createElement('div'),paste=document.createElement('div'),issues=[];
+  root.append(paste);
+  const img=new Image();img.src=data;await img.decode();
+  for(const design of designs){
+   source.innerHTML=clean(design.html);
+   const slots=source.querySelectorAll('[data-slot]');
+   for(const slot of slots)slot.replaceChildren(img.cloneNode());
+   const html=exportHtml(source);
+   paste.innerHTML=html;
+   if(paste.querySelectorAll('img').length!==slots.length)issues.push([design.name,'missing image']);
+   if(design===designs[0]&&!paste.querySelector('table[width="35%"][align=center]'))issues.push('narrow table');
+   await Promise.all([...paste.querySelectorAll('img')].map(i=>i.decode()));
+   for(const width of [315,886]){
+    paste.style.width=width+'px';paste.style.overflowWrap='anywhere';
+    if(paste.scrollWidth>width+1)issues.push([design.name,width,paste.scrollWidth]);
+    for(const table of paste.querySelectorAll('table[align=center]')){
+     const offset=table.getBoundingClientRect().left-paste.getBoundingClientRect().left;
+     if(Math.abs(offset*2+table.offsetWidth-width)>2)issues.push([design.name,'center',width])
+    }
+   }
+  }
+  host.remove();return issues
+ },'data:image/png;base64,'+require('node:fs').readFileSync('transfer-test.png','base64'));
+ assert.deepEqual(failures,[]);
  const pair=page.locator('#body [data-photos="2"]').first();
  const dimensions=await pair.evaluate(n=>[n.clientWidth,...Array.from(n.children,c=>c.offsetWidth)]);
  assert.deepEqual(dimensions,[886,441,441]);

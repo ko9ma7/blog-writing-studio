@@ -217,7 +217,7 @@ function exportHtml(editor=body){
   delete img.dataset.webSrc;
   if(isNaverPhoto(img.dataset.upload))img.src=img.dataset.upload;
   delete img.dataset.upload;
-  if(img.parentElement.matches('p,div')&&img.parentElement!==out&&img.parentElement.childNodes.length===1)img.parentElement.replaceWith(img)
+  if(img.parentElement.matches('p,div:not([data-slot],[data-photos])')&&img.parentElement!==out&&img.parentElement.childNodes.length===1)img.parentElement.replaceWith(img)
  }
  componentHTML(out);layoutExport(out);return out.innerHTML
 }
