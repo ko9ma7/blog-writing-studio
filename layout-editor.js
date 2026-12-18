@@ -152,17 +152,28 @@ function slotMenu(slot){
 function setupLayouts(){
  const bar=el('div');bar.id='photoBar';bar.hidden=true;
  bar.append(el('span'));btn(bar,'사진 한꺼번에 넣기',()=>pickPhotos());
+ const upload=btn(bar,'사진 업로드 설정 및 전체 복사',()=>{
+  const direct=upload.dataset.account&&upload.dataset.account===hosting().cloud;
+  uploadMenu(body,body.innerText,direct)
+ });
  btn(bar,'사진별 복사',()=>photoLibrary());
  body.before(bar);
  const update=()=>{
   const empty=availableSlots().length,photos=body.querySelectorAll('img').length;
   bar.hidden=!empty&&!photos;
+  const pending=body.querySelectorAll(localImage).length;
+  upload.hidden=!pending;
+  const account=hosting().cloud||'';
+  upload.dataset.account=account;
+  upload.title=upload.textContent=account?'Cloudinary '+account+'에 '+pending+'장 공개 업로드 후 전체 복사':'사진 업로드 설정 및 전체 복사';
+  upload.setAttribute('aria-label',upload.title);
   const samples=body.querySelectorAll('[data-slot][data-art]:empty').length;
   bar.querySelector('span').textContent='사진 '+photos+'장'+(samples?' · 예시 '+samples+'장도 복사됨':'')+(empty>samples?' · 빈 칸 '+(empty-samples)+'개':'');
   bar.querySelector('button').hidden=!empty;bar.lastChild.hidden=!photos;
   decorate(body)
  };
- new MutationObserver(update).observe(body,{childList:true,subtree:true});
+ new MutationObserver(update).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['src','data-web-src','data-upload']});
+ dialog.addEventListener('close',update);
  body.addEventListener('click',e=>{
   const slot=e.target.closest('[data-slot]');
   if(slot&&!slot.querySelector('img'))slotMenu(slot)

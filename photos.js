@@ -29,7 +29,7 @@ function photoMenu(){
   finally{commit.disabled=false}
  });commit.className='green';
  btn(panel,'테스트 사진 넣기',()=>{url.value=new URL('transfer-test.png',location.href).href;commit.click()});
- panel.append(el('h3','PC 사진'),el('p','사진은 이 기기에 남습니다. 네이버에서는 본문과 따로 붙여넣어야 합니다.'));
+ panel.append(el('h3','PC 사진'),el('p','사진은 이 기기에 남습니다. 한 번에 붙여넣으려면 원고 위에서 공개 업로드를 선택하거나 네이버 사진을 연결하세요.'));
  btn(panel,'내 사진 선택',()=>{dialog.close();$('#photo').click()});
  url.focus()
 }
@@ -74,13 +74,81 @@ function photoFallback(row,img,index){
  });
  row.after(warning);warning.scrollIntoView({block:'nearest'})
 }
+const hostingKey='writing-studio-cloudinary';
+function hosting(){
+ try{return JSON.parse(localStorage.getItem(hostingKey))||{}}catch{return {}}
+}
+function uploadMenu(editor=body,plain=editor.innerText,direct=false){
+ const files=[...editor.querySelectorAll(localImage)];
+ if(!files.length)return notify('업로드할 PC 사진이 없습니다');
+ modal('PC 사진 '+files.length+'장 공개 업로드 후 전체 복사');
+ panel.append(el('p','본인 Cloudinary 계정에 아래 사진을 공개합니다. 링크가 있으면 누구나 볼 수 있습니다. 글과 제목은 전송하지 않습니다. 계정 사용량이 발생하며 사진 삭제는 Cloudinary에서 합니다.'));
+ const thumbs=el('div');panel.append(thumbs);
+ for(const file of files){
+  const img=file.cloneNode();img.style.cssText='width:80px;height:64px;object-fit:contain;margin:3px';thumbs.append(img)
+ }
+ const config=hosting();
+ const field=(name,value)=>{
+  const label=el('label',name+' '),input=el('input');input.value=value||'';input.autocomplete='off';
+  label.append(input);label.style.display='block';panel.append(label);return input
+ };
+ const cloud=field('Cloud name',config.cloud),preset=field('Unsigned upload preset',config.preset);
+ const help=el('a','Cloudinary 업로드 설정 안내');
+ help.href='https://cloudinary.com/documentation/upload_presets';help.target='_blank';help.rel='noopener noreferrer';
+ panel.append(help,el('p','API 키나 비밀번호는 입력하지 마세요. 이 브라우저에 위 두 설정을 기억합니다. 사진은 PNG로 변환됩니다. 움직이는 GIF는 첫 화면만 남습니다.'));
+ const status=el('p');status.setAttribute('role','status');panel.append(status);
+ const forget=btn(panel,'설정 지우기',()=>{localStorage.removeItem(hostingKey);cloud.value=preset.value='';status.textContent='연결 설정을 지웠습니다. 업로드한 사진은 유지됩니다.'});
+ const start=btn(panel,'공개 업로드 및 전체 복사',async()=>{
+  const name=cloud.value.trim(),id=preset.value.trim();
+  if(!/^[a-z0-9_-]{1,63}$/i.test(name)||!/^[a-z0-9_-]{1,128}$/i.test(id)){
+   status.textContent='Cloud name과 서명 없는 업로드 프리셋 이름을 확인하세요.';return
+  }
+  const controller=new AbortController(),stop=()=>controller.abort();
+  dialog.addEventListener('close',stop,{once:true});
+  start.disabled=forget.disabled=cloud.disabled=preset.disabled=true;
+  let done=0;
+  try{
+   try{localStorage.setItem(hostingKey,JSON.stringify({cloud:name,preset:id}))}catch{}
+   for(const file of files){
+    if(!panel.contains(start)||!editor.contains(file))return;
+    if(!file.matches(localImage)){done++;continue}
+    status.textContent='공개 업로드 및 주소 확인 중 '+(done+1)+' / '+files.length;
+    const src=file.src,form=new FormData();
+    form.append('file',await pngBlob(file),'photo.png');form.append('upload_preset',id);
+    const response=await fetch('https://api.cloudinary.com/v1_1/'+name+'/image/upload',{
+     method:'POST',body:form,credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',
+     signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])
+    });
+    if(!response.ok)throw Error();
+    const url=(await response.json()).secure_url;
+    if(!photoAddress(url)||new URL(url).origin!=='https://res.cloudinary.com'||!new URL(url).pathname.startsWith('/'+name+'/image/upload/'))throw Error();
+    const check=el('img');check.referrerPolicy='no-referrer';check.src=url;await check.decode();
+    if(controller.signal.aborted||!panel.contains(start)||!editor.contains(file)||file.src!==src)return;
+    file.dataset.webSrc=url;done++;
+    if(editor===body)save()
+   }
+   const html=exportHtml(editor);
+   if(editor.querySelector(localImage))throw Error();
+   const message='사진 포함 전체 복사 완료 · 네이버 본문에 Ctrl+V';
+   if(await writeClipboard(html,plain,message)){dialog.close();notify(message)}
+   else status.textContent='주소 연결 완료 · 다시 버튼을 눌러 복사하세요.'
+  }catch{
+   status.textContent=done+'장 연결됨 · 업로드 또는 주소 확인 실패. 계정과 프리셋을 확인하세요. 이미 전송된 사진은 Cloudinary에 남을 수 있습니다. 전체 복사를 완료하지 못했습니다.'
+  }finally{
+   dialog.removeEventListener('close',stop);
+   start.disabled=forget.disabled=cloud.disabled=preset.disabled=false
+  }
+ });start.className='green';
+ if(direct)start.click()
+}
 function privatePhotos(html,editor=body,plain=editor.innerText){
  const files=[...editor.querySelectorAll(localImage)],parts=splitForPaste(html);
  modal('PC 사진 '+files.length+'장과 본문 옮기기');
  if(parts.length>1)writeClipboard(html,plain,'본문과 Base64 사진 복사 완료 · 네이버에서 사진 확인 필요');
+ btn(panel,'PC 사진 공개 업로드 후 전체 복사',()=>uploadMenu(editor,plain)).className='green';
  btn(panel,'이미 네이버에 올린 사진으로 전체 복사',()=>reuseNaverPhotos(files,editor,plain));
  btn(panel,'Base64 포함 전체 복사',()=>writeClipboard(html,plain,'Base64 포함 복사 완료 · 붙여넣은 사진을 확인하세요'));
- panel.append(el('p','Base64는 원고와 사진을 한 번에 복사합니다. 네이버가 사진을 제외하면 아래 순서로 옮기세요.'));
+ panel.append(el('p','네이버에서 한 번에 붙이려면 위의 공개 업로드(Cloudinary) 또는 네이버 사진 연결을 선택하세요. Base64 사진은 네이버가 제외할 수 있습니다. 외부에 올리지 않으려면 아래 순서대로 복사하세요.'));
  panel.append(el('p','위에서부터 한 줄씩 복사하고 네이버 본문에 Ctrl+V를 누르세요. 사진이 보인 뒤 다음 줄로 넘어가세요. 사진 파일은 PNG로 복사되고 GIF는 한 장으로 바뀝니다.'));
  let next=0,photoIndex=0;
  const steps=[],progress=el('p');panel.append(progress);
